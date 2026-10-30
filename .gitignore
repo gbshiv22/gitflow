@@ -1,0 +1,16 @@
+﻿# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Temporary and log files
+*.tmp
+*.bak
+*.log
+
+# Build outputs
+build/
+dist/
+*.exe
