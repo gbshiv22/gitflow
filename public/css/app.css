@@ -1,0 +1,361 @@
+/* GitFlow Desktop - Dark Theme & Layout Styling */
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #21262d;
+  --border-color: #30363d;
+  --text-main: #c9d1d9;
+  --text-muted: #8b949e;
+  --accent: #238636;
+  --accent-hover: #2ea043;
+  --accent-blue: #58a6ff;
+  --diff-add-bg: rgba(46, 160, 67, 0.15);
+  --diff-add-text: #3fb950;
+  --diff-del-bg: rgba(248, 81, 73, 0.15);
+  --diff-del-text: #f85149;
+  --diff-hunk-bg: rgba(56, 139, 253, 0.1);
+  --diff-hunk-text: #79c0ff;
+  --drawer-height: 290px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+  height: 100vh;
+  user-select: none;
+}
+
+/* Top App Bar */
+.app-topbar {
+  height: 48px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  z-index: 100;
+}
+
+.topbar-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
+  letter-spacing: -0.2px;
+  margin-right: 12px;
+}
+
+.brand-badge svg {
+  color: #f78166;
+}
+
+.topbar-btn {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.topbar-btn:hover {
+  background-color: #30363d;
+  color: #fff;
+  border-color: #8b949e;
+}
+
+.topbar-btn.active {
+  background-color: #1f6feb;
+  color: #fff;
+  border-color: #388bfd;
+}
+
+/* 3-Pane Main Content Area */
+.app-workspace {
+  display: flex;
+  height: calc(100vh - 48px);
+  position: relative;
+  transition: height 0.2s ease;
+}
+
+.app-workspace.drawer-open {
+  height: calc(100vh - 48px - var(--drawer-height));
+}
+
+/* Left Sidebar - Staging & Changes */
+.left-pane {
+  width: 320px;
+  min-width: 260px;
+  max-width: 450px;
+  background-color: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+}
+
+.pane-header {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.file-list-container {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.4);
+  gap: 8px;
+  transition: background-color 0.1s;
+}
+
+.file-item:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.file-item.selected {
+  background-color: rgba(56, 139, 253, 0.15);
+  border-left: 3px solid var(--accent-blue);
+}
+
+.file-status-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.status-modified { background-color: rgba(210, 153, 34, 0.2); color: #d29922; }
+.status-added { background-color: rgba(46, 160, 67, 0.2); color: #3fb950; }
+.status-untracked { background-color: rgba(139, 148, 158, 0.2); color: #8b949e; }
+.status-deleted { background-color: rgba(248, 81, 73, 0.2); color: #f85149; }
+.status-renamed { background-color: rgba(163, 113, 247, 0.2); color: #a371f7; }
+
+/* Commit Box */
+.commit-box {
+  padding: 12px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+}
+
+.commit-input {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.commit-input:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+}
+
+.btn-commit {
+  background-color: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: 12px;
+  width: 100%;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.btn-commit:hover {
+  background-color: var(--accent-hover);
+}
+
+.btn-commit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Right Panel - Diff & History */
+.right-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-primary);
+  overflow: hidden;
+}
+
+.right-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.tab-btn {
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  font-weight: 500;
+}
+
+.tab-btn.active {
+  color: #fff;
+  border-bottom-color: #f78166;
+}
+
+.diff-viewport, .history-viewport {
+  flex: 1;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 19px;
+  user-select: text;
+}
+
+.diff-line {
+  display: flex;
+  white-space: pre;
+}
+
+.diff-line-num {
+  width: 48px;
+  color: #484f58;
+  text-align: right;
+  padding-right: 10px;
+  user-select: none;
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+.diff-line-content {
+  flex: 1;
+  padding-left: 8px;
+}
+
+.diff-line-add {
+  background-color: var(--diff-add-bg);
+  color: var(--diff-add-text);
+}
+
+.diff-line-del {
+  background-color: var(--diff-del-bg);
+  color: var(--diff-del-text);
+}
+
+.diff-line-hunk {
+  background-color: var(--diff-hunk-bg);
+  color: var(--diff-hunk-text);
+  font-weight: bold;
+}
+
+/* Slide-Up Drawer for Terminal & Playground */
+.slideup-drawer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--drawer-height);
+  background-color: #0d1117;
+  border-top: 2px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 200;
+}
+
+.slideup-drawer.open {
+  transform: translateY(0);
+}
+
+.drawer-header {
+  height: 34px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+.drawer-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.drawer-tab {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-top: 2px solid transparent;
+}
+
+.drawer-tab.active {
+  color: #fff;
+  background-color: #0d1117;
+  border-top-color: var(--accent-blue);
+}
+
+.drawer-content {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Commit History Items */
+.history-item {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.history-item:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.history-hash {
+  font-family: monospace;
+  color: var(--accent-blue);
+  margin-right: 10px;
+}
