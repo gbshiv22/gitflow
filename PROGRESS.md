@@ -22,6 +22,7 @@ To preserve atomic history and seamless context continuity across any AI session
 - **`feature/phase-4-gui-desktop`**: 3-pane GitHub Desktop layout and GUI logic (`git-gui.js`).
 - **`feature/phase-5-terminal-playground`**: Real CLI terminal + dummy in-memory playground.
 - **`feature/phase-6-e2e-verification`**: Final compilation, E2E testing, merge to `main`.
+- **`feature/terminal-docking-and-fullscreen`**: Terminal & Playground docking (bottom/right/fullscreen), drag-resizing, and responsive scrolling.
 
 Each sub-task within a feature branch receives granular, descriptive commits with full context so any future agent can inspect `git log` and immediately understand past work.
 
@@ -37,6 +38,7 @@ Each sub-task within a feature branch receives granular, descriptive commits wit
 | **Phase 4** | 3-Pane GitHub Desktop GUI | ✅ Completed | `public/index.html`, `public/js/git-gui.js` (staging, diffs, commits, branches, repo selector) |
 | **Phase 5** | Terminal & Dummy Playground | ✅ Completed | `public/playground.html`, `public/js/terminal-real.js`, `public/js/playground-dummy.js` |
 | **Phase 6** | End-to-End Build & Verification | ✅ Completed | Compiled `GitFlow.exe`, verified static/API routing, and validated end-to-end functionality |
+| **Phase 7** | Terminal Docking & Fullscreen | ✅ Completed | Right/Bottom docking, Fullscreen toggle, drag resizer handles, fit addon, and overflow scrolling |
 
 ---
 

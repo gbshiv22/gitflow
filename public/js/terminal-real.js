@@ -8,6 +8,7 @@
 class RealTerminal {
   constructor() {
     this.term = null;
+    this.fitAddon = null;
     this.commandBuffer = '';
     this.history = [];
     this.historyIndex = -1;
@@ -31,6 +32,7 @@ class RealTerminal {
       cursorBlink: true,
       fontSize: 12,
       fontFamily: 'Consolas, "Courier New", monospace',
+      scrollback: 5000,
       theme: {
         background: '#0d1117',
         foreground: '#c9d1d9',
@@ -40,6 +42,11 @@ class RealTerminal {
       convertEol: true
     });
 
+    if (typeof FitAddon !== 'undefined' && FitAddon.FitAddon) {
+      this.fitAddon = new FitAddon.FitAddon();
+      this.term.loadAddon(this.fitAddon);
+    }
+
     this.term.open(container);
     this.isInitialized = true;
 
@@ -47,7 +54,20 @@ class RealTerminal {
     this.term.writeln('\x1b[90mConnected to local native Git runner (zero disk lock)\x1b[0m\r\n');
     this.prompt();
 
+    this.fit();
+    window.addEventListener('resize', () => this.fit());
+
     this.term.onData(data => this.handleData(data));
+  }
+
+  fit() {
+    if (this.fitAddon && this.term && this.term.element && this.term.element.offsetParent !== null) {
+      try {
+        this.fitAddon.fit();
+      } catch (e) {
+        // Suppress fit errors during transitions
+      }
+    }
   }
 
   prompt() {
@@ -57,6 +77,7 @@ class RealTerminal {
   focus() {
     if (this.term) {
       this.term.focus();
+      this.fit();
     }
   }
 

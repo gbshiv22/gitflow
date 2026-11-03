@@ -14,9 +14,15 @@ class GitGui {
     this.branches = { local: [], remote: [] };
     this.isDrawerOpen = false;
     this.activeDrawerTab = 'terminal';
+    this.dockPosition = localStorage.getItem('gitflow_drawer_dock') || 'bottom'; // 'bottom', 'right', 'fullscreen'
+    this.drawerHeight = parseInt(localStorage.getItem('gitflow_drawer_height') || '320', 10);
+    this.drawerWidth = parseInt(localStorage.getItem('gitflow_drawer_width') || '520', 10);
+    this.previousDockBeforeFullscreen = this.dockPosition === 'fullscreen' ? 'bottom' : this.dockPosition;
 
     this.initElements();
     this.bindEvents();
+    this.setupResizer();
+    this.applyDockLayout();
     this.loadInitialRepo();
   }
 
@@ -62,7 +68,13 @@ class GitGui {
       drawerTabPlayground: document.getElementById('drawerTabPlayground'),
       terminalContainer: document.getElementById('terminalContainer'),
       playgroundContainer: document.getElementById('playgroundContainer'),
-      btnCloseDrawer: document.getElementById('btnCloseDrawer')
+      btnDockPosition: document.getElementById('btnDockPosition'),
+      dockIcon: document.getElementById('dockIcon'),
+      btnToggleFullscreen: document.getElementById('btnToggleFullscreen'),
+      fullscreenIcon: document.getElementById('fullscreenIcon'),
+      btnCloseDrawer: document.getElementById('btnCloseDrawer'),
+      resizerTop: document.getElementById('resizerTop'),
+      resizerLeft: document.getElementById('resizerLeft')
     };
   }
 
@@ -125,8 +137,133 @@ class GitGui {
     this.dom.btnToggleTerminal.addEventListener('click', () => this.toggleDrawer('terminal'));
     this.dom.btnTogglePlayground.addEventListener('click', () => this.toggleDrawer('playground'));
     this.dom.btnCloseDrawer.addEventListener('click', () => this.closeDrawer());
+    this.dom.btnDockPosition.addEventListener('click', () => this.toggleDockPosition());
+    this.dom.btnToggleFullscreen.addEventListener('click', () => this.toggleFullscreen());
     this.dom.drawerTabTerminal.addEventListener('click', () => this.switchDrawerTab('terminal'));
     this.dom.drawerTabPlayground.addEventListener('click', () => this.switchDrawerTab('playground'));
+  }
+
+  setupResizer() {
+    let isDraggingHeight = false;
+    let isDraggingWidth = false;
+
+    // Height Resizer (Bottom dock)
+    this.dom.resizerTop.addEventListener('mousedown', (e) => {
+      if (this.dockPosition !== 'bottom') return;
+      isDraggingHeight = true;
+      this.dom.resizerTop.classList.add('dragging');
+      document.body.style.cursor = 'ns-resize';
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+    });
+
+    // Width Resizer (Right dock)
+    this.dom.resizerLeft.addEventListener('mousedown', (e) => {
+      if (this.dockPosition !== 'right') return;
+      isDraggingWidth = true;
+      this.dom.resizerLeft.classList.add('dragging');
+      document.body.style.cursor = 'ew-resize';
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (isDraggingHeight) {
+        const newH = Math.max(150, Math.min(window.innerHeight - 80, window.innerHeight - e.clientY));
+        this.drawerHeight = newH;
+        document.documentElement.style.setProperty('--drawer-height', `${newH}px`);
+        if (window.realTerminal) {
+          window.realTerminal.fit();
+        }
+      } else if (isDraggingWidth) {
+        const newW = Math.max(300, Math.min(window.innerWidth - 120, window.innerWidth - e.clientX));
+        this.drawerWidth = newW;
+        document.documentElement.style.setProperty('--drawer-width', `${newW}px`);
+        if (window.realTerminal) {
+          window.realTerminal.fit();
+        }
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDraggingHeight) {
+        isDraggingHeight = false;
+        this.dom.resizerTop.classList.remove('dragging');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        localStorage.setItem('gitflow_drawer_height', this.drawerHeight);
+        if (window.realTerminal) window.realTerminal.fit();
+      }
+      if (isDraggingWidth) {
+        isDraggingWidth = false;
+        this.dom.resizerLeft.classList.remove('dragging');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        localStorage.setItem('gitflow_drawer_width', this.drawerWidth);
+        if (window.realTerminal) window.realTerminal.fit();
+      }
+    });
+  }
+
+  applyDockLayout() {
+    document.documentElement.style.setProperty('--drawer-height', `${this.drawerHeight}px`);
+    document.documentElement.style.setProperty('--drawer-width', `${this.drawerWidth}px`);
+
+    this.dom.slideupDrawer.classList.remove('dock-bottom', 'dock-right', 'dock-fullscreen');
+    this.dom.slideupDrawer.classList.add(`dock-${this.dockPosition}`);
+
+    if (this.dockPosition === 'fullscreen') {
+      this.dom.fullscreenIcon.textContent = '🗗';
+      this.dom.btnToggleFullscreen.title = 'Exit Full Screen';
+      this.dom.btnDockPosition.style.display = 'none';
+    } else {
+      this.dom.fullscreenIcon.textContent = '⛶';
+      this.dom.btnToggleFullscreen.title = 'Full Screen';
+      this.dom.btnDockPosition.style.display = 'inline-flex';
+
+      if (this.dockPosition === 'bottom') {
+        this.dom.dockIcon.textContent = '◨';
+        this.dom.btnDockPosition.title = 'Dock to Right';
+      } else {
+        this.dom.dockIcon.textContent = '⬓';
+        this.dom.btnDockPosition.title = 'Dock to Bottom';
+      }
+    }
+
+    this.updateWorkspaceClasses();
+
+    if (window.realTerminal) {
+      setTimeout(() => window.realTerminal.fit(), 50);
+    }
+  }
+
+  updateWorkspaceClasses() {
+    this.dom.workspace.classList.remove('drawer-open-bottom', 'drawer-open-right', 'drawer-open-fullscreen');
+    if (this.isDrawerOpen) {
+      this.dom.workspace.classList.add(`drawer-open-${this.dockPosition}`);
+    }
+  }
+
+  toggleDockPosition() {
+    if (this.dockPosition === 'bottom') {
+      this.dockPosition = 'right';
+    } else {
+      this.dockPosition = 'bottom';
+    }
+    this.previousDockBeforeFullscreen = this.dockPosition;
+    localStorage.setItem('gitflow_drawer_dock', this.dockPosition);
+    this.applyDockLayout();
+  }
+
+  toggleFullscreen() {
+    if (this.dockPosition === 'fullscreen') {
+      this.dockPosition = this.previousDockBeforeFullscreen || 'bottom';
+    } else {
+      this.previousDockBeforeFullscreen = this.dockPosition;
+      this.dockPosition = 'fullscreen';
+    }
+    localStorage.setItem('gitflow_drawer_dock', this.dockPosition);
+    this.applyDockLayout();
   }
 
   async loadInitialRepo() {
@@ -596,7 +733,7 @@ class GitGui {
     this.isDrawerOpen = true;
     this.activeDrawerTab = tab;
     this.dom.slideupDrawer.classList.add('open');
-    this.dom.workspace.classList.add('drawer-open');
+    this.updateWorkspaceClasses();
     this.switchDrawerTab(tab);
 
     if (tab === 'terminal') {
@@ -611,7 +748,7 @@ class GitGui {
   closeDrawer() {
     this.isDrawerOpen = false;
     this.dom.slideupDrawer.classList.remove('open');
-    this.dom.workspace.classList.remove('drawer-open');
+    this.updateWorkspaceClasses();
     this.dom.btnToggleTerminal.classList.remove('active');
     this.dom.btnTogglePlayground.classList.remove('active');
   }
@@ -625,6 +762,7 @@ class GitGui {
       this.dom.playgroundContainer.style.display = 'none';
       if (window.realTerminal) {
         window.realTerminal.focus();
+        setTimeout(() => window.realTerminal.fit(), 30);
       }
     } else {
       this.dom.drawerTabPlayground.classList.add('active');

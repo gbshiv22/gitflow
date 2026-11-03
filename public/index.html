@@ -148,13 +148,25 @@
   </main>
 
   <!-- Slide-up Drawer Container (Real Terminal & Playground) -->
-  <div class="slideup-drawer" id="slideupDrawer">
-    <div class="drawer-header">
+  <div class="slideup-drawer dock-bottom" id="slideupDrawer">
+    <!-- Draggable Resizer Handles -->
+    <div class="drawer-resizer resizer-top" id="resizerTop" title="Drag to resize panel"></div>
+    <div class="drawer-resizer resizer-left" id="resizerLeft" title="Drag to resize panel"></div>
+
+    <div class="drawer-header" id="drawerHeader">
       <div class="drawer-nav">
         <button class="drawer-tab active" id="drawerTabTerminal">💻 Real Git Terminal</button>
         <button class="drawer-tab" id="drawerTabPlayground">🎓 Git Learning Lab</button>
       </div>
-      <button class="topbar-btn" id="btnCloseDrawer" style="padding: 2px 6px;">✕</button>
+      <div class="drawer-actions d-flex align-items-center gap-1">
+        <button class="topbar-btn" id="btnDockPosition" title="Dock to Right">
+          <span id="dockIcon">◨</span>
+        </button>
+        <button class="topbar-btn" id="btnToggleFullscreen" title="Full Screen">
+          <span id="fullscreenIcon">⛶</span>
+        </button>
+        <button class="topbar-btn" id="btnCloseDrawer" style="padding: 2px 7px;" title="Close Panel">✕</button>
+      </div>
     </div>
     <div class="drawer-content">
       <div id="terminalContainer" style="width: 100%; height: 100%; padding: 4px;"></div>
@@ -186,6 +198,7 @@
 
   <script src="js/git-gui.js"></script>
   <script src="js/xterm.min.js"></script>
+  <script src="js/addon-fit.js"></script>
   <script src="js/terminal-real.js"></script>
   <script src="js/playground-dummy.js"></script>
 </body>

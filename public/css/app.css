@@ -15,11 +15,28 @@
   --diff-del-text: #f85149;
   --diff-hunk-bg: rgba(56, 139, 253, 0.1);
   --diff-hunk-text: #79c0ff;
-  --drawer-height: 290px;
+  --drawer-height: 320px;
+  --drawer-width: 520px;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Global Dark Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0d1117;
+}
+::-webkit-scrollbar-thumb {
+  background: #30363d;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #484f58;
 }
 
 body {
@@ -98,11 +115,20 @@ body {
   display: flex;
   height: calc(100vh - 48px);
   position: relative;
-  transition: height 0.2s ease;
+  transition: all 0.15s ease-out;
 }
 
-.app-workspace.drawer-open {
+.app-workspace.drawer-open-bottom {
   height: calc(100vh - 48px - var(--drawer-height));
+}
+
+.app-workspace.drawer-open-right {
+  margin-right: var(--drawer-width);
+  width: calc(100% - var(--drawer-width));
+}
+
+.app-workspace.drawer-open-fullscreen {
+  /* Panel overlays workspace */
 }
 
 /* Left Sidebar - Staging & Changes */
@@ -283,34 +309,113 @@ body {
   font-weight: bold;
 }
 
-/* Slide-Up Drawer for Terminal & Playground */
+/* Resizable & Flexible Drawer (Bottom, Right, Fullscreen) */
 .slideup-drawer {
   position: fixed;
+  background-color: #0d1117;
+  display: flex;
+  flex-direction: column;
+  z-index: 200;
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* Dock Bottom Mode */
+.slideup-drawer.dock-bottom {
   bottom: 0;
   left: 0;
   right: 0;
   height: var(--drawer-height);
-  background-color: #0d1117;
   border-top: 2px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
+  border-left: none;
   transform: translateY(100%);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 200;
 }
 
-.slideup-drawer.open {
+.slideup-drawer.dock-bottom.open {
   transform: translateY(0);
 }
 
+/* Dock Right Mode */
+.slideup-drawer.dock-right {
+  top: 48px;
+  right: 0;
+  bottom: 0;
+  width: var(--drawer-width);
+  height: calc(100vh - 48px);
+  border-left: 2px solid var(--border-color);
+  border-top: none;
+  transform: translateX(100%);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.slideup-drawer.dock-right.open {
+  transform: translateX(0);
+}
+
+/* Fullscreen Mode */
+.slideup-drawer.dock-fullscreen {
+  top: 48px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100% !important;
+  height: calc(100vh - 48px) !important;
+  border: none;
+  transform: none !important;
+  z-index: 300;
+}
+
+/* Draggable Resizer Handles */
+.drawer-resizer {
+  position: absolute;
+  z-index: 250;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.drawer-resizer:hover, .drawer-resizer.dragging {
+  background: var(--accent-blue) !important;
+}
+
+.slideup-drawer.dock-bottom .resizer-top {
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  cursor: ns-resize;
+  display: block;
+}
+
+.slideup-drawer.dock-bottom .resizer-left {
+  display: none;
+}
+
+.slideup-drawer.dock-right .resizer-left {
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: ew-resize;
+  display: block;
+}
+
+.slideup-drawer.dock-right .resizer-top {
+  display: none;
+}
+
+.slideup-drawer.dock-fullscreen .drawer-resizer {
+  display: none !important;
+}
+
 .drawer-header {
-  height: 34px;
+  height: 36px;
   background-color: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 10px;
+  user-select: none;
 }
 
 .drawer-nav {

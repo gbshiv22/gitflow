@@ -10,9 +10,9 @@
     </div>
   </div>
 
-  <div class="row flex-grow-1 g-2 overflow-hidden">
+  <div class="row flex-grow-1 g-2 overflow-auto" style="min-height: 0;">
     <!-- Level Guide & Instructions -->
-    <div class="col-md-5 d-flex flex-column">
+    <div class="col-12 col-xl-5 d-flex flex-column" style="min-height: 180px;">
       <div class="p-3 rounded bg-dark border border-secondary flex-grow-1 overflow-auto">
         <h6 class="text-primary mb-2" id="labLevelTitle">Level 1: Initializing a Repository</h6>
         <p class="small text-light" id="labLevelDescription">
@@ -26,9 +26,9 @@
     </div>
 
     <!-- Playground Simulator Terminal & State View -->
-    <div class="col-md-7 d-flex flex-column">
-      <div class="p-2 rounded bg-black border border-secondary flex-grow-1 d-flex flex-column font-monospace" style="font-size: 12px;">
-        <div class="flex-grow-1 overflow-auto p-2" id="playgroundTerminalOutput" style="line-height: 1.4;">
+    <div class="col-12 col-xl-7 d-flex flex-column" style="min-height: 240px;">
+      <div class="p-2 rounded bg-black border border-secondary flex-grow-1 d-flex flex-column font-monospace" style="font-size: 12px; min-height: 0;">
+        <div class="flex-grow-1 overflow-auto p-2" id="playgroundTerminalOutput" style="line-height: 1.4; max-height: 100%;">
           <div class="text-success">Welcome to Git Learning Lab Sandbox!</div>
           <div class="text-muted">Type "help" for a list of simulated commands.</div>
         </div>
