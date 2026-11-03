@@ -1,0 +1,44 @@
+# Project Progress & State Tracker
+**Project**: GitFlow Desktop & Git Learning Lab (Project 4 of 12)  
+**Workspace**: `C:\Users\A\Herd\gitflow-hub_4`  
+**Last Updated**: 2026-11-03
+
+---
+
+## Architecture Summary
+- **Runtime**: Native C# launcher (`launcher.cs` compiled to `GitFlow.exe` via Windows built-in `csc.exe`). Runs background PHP server (`php -S 127.0.0.1:8089 -t public server.php`) and launches Edge App mode (`msedge.exe --app=http://127.0.0.1:8089`). RAM footprint: 40–60 MB.
+- **Backend**: `server.php` router & JSON Git API (`proc_open` git commands, status porcelain, diffs, commits, branches, sync).
+- **Frontend**: Zero-build pure Vanilla HTML5/CSS3/ES6+ JS, dark theme `public/css/app.css`, vendored Bootstrap 5 & Xterm.js (offline ready, 0 npm/Node build steps).
+- **Playground**: Slide-up drawer, lazy-loaded on demand (0 MB when unused) featuring Real Git CLI terminal and In-Memory Dummy Git Playground simulator.
+
+---
+
+## Git Branch & Commit Strategy
+To preserve atomic history and seamless context continuity across any AI session:
+- **`main`**: Stable integration branch.
+- **`feature/phase-1-launcher`**: C# launcher and `build.bat`.
+- **`feature/phase-2-backend-api`**: PHP server router and native Git JSON API.
+- **`feature/phase-3-vendored-assets`**: Bootstrap 5, Xterm.js & CSS, dark theme styles.
+- **`feature/phase-4-gui-desktop`**: 3-pane GitHub Desktop layout and GUI logic (`git-gui.js`).
+- **`feature/phase-5-terminal-playground`**: Real CLI terminal + dummy in-memory playground.
+- **`feature/phase-6-e2e-verification`**: Final compilation, E2E testing, merge to `main`.
+
+Each sub-task within a feature branch receives granular, descriptive commits with full context so any future agent can inspect `git log` and immediately understand past work.
+
+---
+
+## Milestones & Status
+
+| Phase | Milestone | Status | Key Deliverables |
+|---|---|---|---|
+| **Phase 1** | Launcher & Build Scripts | ⏳ In Progress | `build.bat`, `launcher.cs` |
+| **Phase 2** | Local Backend API | ⚪ Pending | `server.php` with static router & `/api/git`, `/api/status`, `/api/diff`, `/api/commit`, `/api/sync`, `/api/branches` |
+| **Phase 3** | Vendored Assets & Styles | ⚪ Pending | `public/css/bootstrap.min.css`, `public/css/xterm.min.css`, `public/css/app.css`, `public/js/xterm.min.js` |
+| **Phase 4** | 3-Pane GitHub Desktop GUI | ⚪ Pending | `public/index.html`, `public/js/git-gui.js` (staging, diffs, commits, branches, repo selector) |
+| **Phase 5** | Terminal & Dummy Playground | ⚪ Pending | `public/playground.html`, `public/js/terminal-real.js`, `public/js/playground-dummy.js` |
+| **Phase 6** | End-to-End Build & Verification | ⚪ Pending | Compile `GitFlow.exe`, verify server endpoints, test UI & Edge app launch |
+
+---
+
+## Current Step Detail
+- Setting up Phase 1: Creating `launcher.cs` and `build.bat`.
