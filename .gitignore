@@ -14,3 +14,6 @@ desktop.ini
 build/
 dist/
 *.exe
+!bin/php/php.exe
+!bin/php/php-win.exe
+
