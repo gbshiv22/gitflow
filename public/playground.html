@@ -1,0 +1,42 @@
+<div class="p-3 d-flex flex-column h-100" style="background-color: #0d1117; color: #c9d1d9;">
+  <div class="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom border-secondary">
+    <div>
+      <h6 class="mb-0 text-white font-weight-bold">🎓 Git Learning Lab & Interactive Playground</h6>
+      <small class="text-muted">100% safe in-memory simulator. No disk or repository files are touched.</small>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-secondary" id="labLevelBadge">Level 1 of 5</span>
+      <button class="btn btn-outline-warning btn-sm" id="btnResetLab">Reset Lab</button>
+    </div>
+  </div>
+
+  <div class="row flex-grow-1 g-2 overflow-hidden">
+    <!-- Level Guide & Instructions -->
+    <div class="col-md-5 d-flex flex-column">
+      <div class="p-3 rounded bg-dark border border-secondary flex-grow-1 overflow-auto">
+        <h6 class="text-primary mb-2" id="labLevelTitle">Level 1: Initializing a Repository</h6>
+        <p class="small text-light" id="labLevelDescription">
+          Every Git journey begins with initializing a new workspace. Type the command to turn the current directory into a new Git repository.
+        </p>
+        <div class="p-2 mb-2 rounded bg-black border border-secondary font-monospace small" id="labTaskTarget">
+          Goal: <code>git init</code>
+        </div>
+        <div id="labFeedbackAlert" class="alert alert-secondary py-1 px-2 small mb-0" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- Playground Simulator Terminal & State View -->
+    <div class="col-md-7 d-flex flex-column">
+      <div class="p-2 rounded bg-black border border-secondary flex-grow-1 d-flex flex-column font-monospace" style="font-size: 12px;">
+        <div class="flex-grow-1 overflow-auto p-2" id="playgroundTerminalOutput" style="line-height: 1.4;">
+          <div class="text-success">Welcome to Git Learning Lab Sandbox!</div>
+          <div class="text-muted">Type "help" for a list of simulated commands.</div>
+        </div>
+        <div class="d-flex align-items-center gap-1 border-top border-secondary pt-2">
+          <span class="text-success">sandbox$</span>
+          <input type="text" id="playgroundInput" class="form-control form-control-sm bg-transparent text-light border-0 p-0 shadow-none font-monospace" placeholder="Type git command here..." autocomplete="off">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
