@@ -95,8 +95,9 @@ namespace GitFlowDesktop
 
         private static void StartPhpBackend(string phpPath, string appDir, string publicDir, string serverScript)
         {
-            // php -S 127.0.0.1:8089 -t public server.php
-            string arguments = string.Format("-S {0}:{1} -t \"{2}\" \"{3}\"", Host, Port, publicDir, serverScript);
+            // php -n -S 127.0.0.1:8089 -t public server.php
+            // Using -n flag bypasses local opcache ASLR issues on Windows while maintaining ultra-fast execution
+            string arguments = string.Format("-n -S {0}:{1} -t \"{2}\" \"{3}\"", Host, Port, publicDir, serverScript);
 
             ProcessStartInfo psi = new ProcessStartInfo
             {
