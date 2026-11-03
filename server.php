@@ -1,0 +1,462 @@
+<?php
+/**
+ * GitFlow Desktop - Local Router & Git JSON API Server
+ * 
+ * Serves static assets from /public and provides RESTful endpoints to interact
+ * with native Windows Git CLI using proc_open.
+ */
+
+// Enable error reporting to error log, not output
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
+$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$method = $_SERVER['REQUEST_METHOD'];
+$baseDir = __DIR__;
+$publicDir = $baseDir . DIRECTORY_SEPARATOR . 'public';
+
+// CORS & Headers for local API
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Accept');
+
+if ($method === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+// -------------------------------------------------------------
+// 1. Static Asset Serving
+// -------------------------------------------------------------
+if ($uri === '/' || $uri === '') {
+    $targetFile = $publicDir . DIRECTORY_SEPARATOR . 'index.html';
+    if (file_exists($targetFile)) {
+        serveFile($targetFile, 'text/html');
+        exit;
+    }
+}
+
+// Check if static file exists in public/
+$filePath = realpath($publicDir . $uri);
+if ($filePath && strpos($filePath, $publicDir) === 0 && is_file($filePath)) {
+    $mime = getMimeType($filePath);
+    serveFile($filePath, $mime);
+    exit;
+}
+
+// -------------------------------------------------------------
+// 2. Helper Functions
+// -------------------------------------------------------------
+function jsonResponse($data, $statusCode = 200) {
+    http_response_code($statusCode);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function getJsonInput() {
+    $raw = file_get_contents('php://input');
+    if (empty($raw)) {
+        return [];
+    }
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+function getMimeType($file) {
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    $mimes = [
+        'html' => 'text/html',
+        'htm'  => 'text/html',
+        'css'  => 'text/css',
+        'js'   => 'application/javascript',
+        'json' => 'application/json',
+        'png'  => 'image/png',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif'  => 'image/gif',
+        'svg'  => 'image/svg+xml',
+        'ico'  => 'image/x-icon',
+        'woff' => 'font/woff',
+        'woff2'=> 'font/woff2',
+        'ttf'  => 'font/ttf',
+    ];
+    return $mimes[$ext] ?? 'application/octet-stream';
+}
+
+function serveFile($path, $mime) {
+    header("Content-Type: {$mime}; charset=utf-8");
+    header('Content-Length: ' . filesize($path));
+    readfile($path);
+}
+
+function runCommand($command, $cwd) {
+    if (empty($cwd) || !is_dir($cwd)) {
+        $cwd = __DIR__;
+    }
+
+    $descriptors = [
+        0 => ['pipe', 'r'], // stdin
+        1 => ['pipe', 'w'], // stdout
+        2 => ['pipe', 'w'], // stderr
+    ];
+
+    $process = proc_open($command, $descriptors, $pipes, $cwd, null, ['bypass_shell' => true]);
+
+    if (!is_resource($process)) {
+        return ['output' => 'Failed to spawn process.', 'exit_code' => -1];
+    }
+
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $stderr = stream_get_contents($pipes[2]);
+    fclose($pipes[2]);
+
+    $exitCode = proc_close($process);
+    $combinedOutput = trim($stdout . ($stderr ? "\n" . $stderr : ''));
+
+    return [
+        'output' => $combinedOutput,
+        'exit_code' => $exitCode
+    ];
+}
+
+// -------------------------------------------------------------
+// 3. API Router
+// -------------------------------------------------------------
+
+// POST /api/git (Arbitrary approved CLI command)
+if ($uri === '/api/git' && $method === 'POST') {
+    $body = getJsonInput();
+    $rawCmd = trim($body['command'] ?? '');
+    $repoPath = trim($body['repo_path'] ?? '');
+
+    if (empty($rawCmd)) {
+        jsonResponse(['error' => 'Command is required.'], 400);
+    }
+
+    // Command sanitization: Must start with approved command words
+    $allowedPrefixes = ['git', 'dir', 'ls', 'echo', 'touch', 'type', 'cat'];
+    $firstWord = strtolower(explode(' ', $rawCmd)[0]);
+    if (!in_array($firstWord, $allowedPrefixes, true)) {
+        jsonResponse(['error' => "Command '{$firstWord}' is not permitted."], 403);
+    }
+
+    $result = runCommand($rawCmd, $repoPath);
+    jsonResponse($result);
+}
+
+// GET /api/repo-info?path=...
+if ($uri === '/api/repo-info' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    $rootCheck = runCommand('git rev-parse --show-toplevel', $repoPath);
+    if ($rootCheck['exit_code'] !== 0) {
+        jsonResponse([
+            'is_repo' => false,
+            'path' => $repoPath,
+            'error' => 'Not a git repository.'
+        ]);
+    }
+
+    $topLevel = trim($rootCheck['output']);
+    $branchCheck = runCommand('git branch --show-current', $topLevel);
+    $currentBranch = trim($branchCheck['output']) ?: 'HEAD detached';
+
+    jsonResponse([
+        'is_repo' => true,
+        'root_path' => str_replace('/', DIRECTORY_SEPARATOR, $topLevel),
+        'name' => basename($topLevel),
+        'branch' => $currentBranch
+    ]);
+}
+
+// GET /api/status?path=...
+if ($uri === '/api/status' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    // Check porcelain status
+    $statusRes = runCommand('git status --porcelain=v1 -u', $repoPath);
+    $branchRes = runCommand('git branch --show-current', $repoPath);
+    $currentBranch = trim($branchRes['output']) ?: 'HEAD';
+
+    // Check ahead / behind counts
+    $countsRes = runCommand('git rev-list --left-right --count HEAD...@{upstream}', $repoPath);
+    $ahead = 0;
+    $behind = 0;
+    if ($countsRes['exit_code'] === 0 && preg_match('/(\d+)\s+(\d+)/', $countsRes['output'], $m)) {
+        $ahead = (int)$m[1];
+        $behind = (int)$m[2];
+    }
+
+    $lines = array_filter(explode("\n", $statusRes['output']));
+    $files = [];
+
+    foreach ($lines as $line) {
+        if (strlen($line) < 3) continue;
+        $x = substr($line, 0, 1); // Staged status
+        $y = substr($line, 1, 1); // Worktree status
+        $filePath = trim(substr($line, 3));
+
+        // Detect if staged
+        $isStaged = ($x !== ' ' && $x !== '?');
+        $statusType = 'modified';
+
+        if ($x === '?' || $y === '?') {
+            $statusType = 'untracked';
+        } elseif ($x === 'A' || $y === 'A') {
+            $statusType = 'added';
+        } elseif ($x === 'D' || $y === 'D') {
+            $statusType = 'deleted';
+        } elseif ($x === 'R' || $y === 'R') {
+            $statusType = 'renamed';
+        }
+
+        $files[] = [
+            'path' => $filePath,
+            'name' => basename($filePath),
+            'status' => $statusType,
+            'staged' => $isStaged,
+            'code' => substr($line, 0, 2)
+        ];
+    }
+
+    jsonResponse([
+        'branch' => $currentBranch,
+        'ahead' => $ahead,
+        'behind' => $behind,
+        'files' => $files,
+        'count' => count($files)
+    ]);
+}
+
+// GET /api/diff?path=...&file=...&staged=0|1
+if ($uri === '/api/diff' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    $file = trim($_GET['file'] ?? '');
+    $staged = !empty($_GET['staged']) && $_GET['staged'] !== '0';
+
+    if (empty($repoPath) || empty($file)) {
+        jsonResponse(['error' => 'Path and file are required.'], 400);
+    }
+
+    // If file is untracked, generate pseudo-diff or show file content
+    $safeFile = escapeshellarg($file);
+    if ($staged) {
+        $cmd = "git diff --cached -- {$safeFile}";
+    } else {
+        $cmd = "git diff -- {$safeFile}";
+    }
+
+    $result = runCommand($cmd, $repoPath);
+    $diffText = $result['output'];
+
+    // If diff is empty and file is untracked, read raw content to show addition
+    if (empty($diffText)) {
+        $fullPath = $repoPath . DIRECTORY_SEPARATOR . $file;
+        if (file_exists($fullPath) && is_file($fullPath)) {
+            $lines = file($fullPath, FILE_IGNORE_NEW_LINES);
+            if ($lines !== false) {
+                $fakeDiff = "--- /dev/null\n+++ b/{$file}\n@@ -0,0 +1," . count($lines) . " @@\n";
+                foreach ($lines as $l) {
+                    $fakeDiff .= "+{$l}\n";
+                }
+                $diffText = $fakeDiff;
+            }
+        }
+    }
+
+    jsonResponse([
+        'file' => $file,
+        'staged' => $staged,
+        'diff' => $diffText
+    ]);
+}
+
+// POST /api/stage
+if ($uri === '/api/stage' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $files = $body['files'] ?? []; // Array of relative file paths
+    $stage = $body['stage'] ?? true; // true = add, false = unstage
+    $all = !empty($body['all']);
+
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    if ($all) {
+        if ($stage) {
+            $cmd = 'git add -A';
+        } else {
+            $cmd = 'git restore --staged .';
+        }
+    } else {
+        if (empty($files) || !is_array($files)) {
+            jsonResponse(['error' => 'Files array is required.'], 400);
+        }
+        $escapedFiles = implode(' ', array_map('escapeshellarg', $files));
+        if ($stage) {
+            $cmd = "git add -- {$escapedFiles}";
+        } else {
+            $cmd = "git restore --staged -- {$escapedFiles}";
+        }
+    }
+
+    $result = runCommand($cmd, $repoPath);
+    jsonResponse($result);
+}
+
+// POST /api/commit
+if ($uri === '/api/commit' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $summary = trim($body['summary'] ?? '');
+    $description = trim($body['description'] ?? '');
+
+    if (empty($repoPath) || empty($summary)) {
+        jsonResponse(['error' => 'Repository path and commit summary are required.'], 400);
+    }
+
+    $fullMessage = $summary;
+    if (!empty($description)) {
+        $fullMessage .= "\n\n" . $description;
+    }
+
+    // Write message to a temporary file to avoid shell escaping issues with quotes & newlines
+    $tempMsgFile = tempnam(sys_get_temp_dir(), 'gf_msg_');
+    file_put_contents($tempMsgFile, $fullMessage);
+
+    $cmd = 'git commit -F ' . escapeshellarg($tempMsgFile);
+    $result = runCommand($cmd, $repoPath);
+
+    if (file_exists($tempMsgFile)) {
+        @unlink($tempMsgFile);
+    }
+
+    jsonResponse($result);
+}
+
+// GET /api/branches?path=...
+if ($uri === '/api/branches' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    $branchesRes = runCommand('git branch -a', $repoPath);
+    $currentRes = runCommand('git branch --show-current', $repoPath);
+    $current = trim($currentRes['output']) ?: 'HEAD';
+
+    $lines = array_filter(explode("\n", $branchesRes['output']));
+    $local = [];
+    $remote = [];
+
+    foreach ($lines as $line) {
+        $trimmed = trim(str_replace('*', '', $line));
+        if (empty($trimmed) || strpos($trimmed, '->') !== false) {
+            continue;
+        }
+
+        if (strpos($trimmed, 'remotes/') === 0) {
+            $remote[] = $trimmed;
+        } else {
+            $local[] = $trimmed;
+        }
+    }
+
+    jsonResponse([
+        'current' => $current,
+        'local' => array_values(array_unique($local)),
+        'remote' => array_values(array_unique($remote))
+    ]);
+}
+
+// POST /api/branch (create or switch branch)
+if ($uri === '/api/branch' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $branchName = trim($body['branch'] ?? '');
+    $create = !empty($body['create']);
+
+    if (empty($repoPath) || empty($branchName)) {
+        jsonResponse(['error' => 'Path and branch name are required.'], 400);
+    }
+
+    $safeBranch = escapeshellarg($branchName);
+    if ($create) {
+        $cmd = "git checkout -b {$safeBranch}";
+    } else {
+        $cmd = "git checkout {$safeBranch}";
+    }
+
+    $result = runCommand($cmd, $repoPath);
+    jsonResponse($result);
+}
+
+// POST /api/sync (fetch, pull, push)
+if ($uri === '/api/sync' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $action = strtolower(trim($body['action'] ?? 'fetch')); // fetch, pull, push
+
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    $validActions = ['fetch', 'pull', 'push'];
+    if (!in_array($action, $validActions, true)) {
+        jsonResponse(['error' => 'Invalid sync action.'], 400);
+    }
+
+    $cmd = "git {$action}";
+    $result = runCommand($cmd, $repoPath);
+    jsonResponse($result);
+}
+
+// GET /api/history?path=...
+if ($uri === '/api/history' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    $limit = (int)($_GET['limit'] ?? 50);
+    if ($limit <= 0 || $limit > 200) $limit = 50;
+
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    // Format: Hash%x1fAuthor%x1fDate%x1fSubject
+    $format = '%h%x1f%an%x1f%cr%x1f%s';
+    $cmd = "git log -n {$limit} --pretty=format:\"{$format}\"";
+    $result = runCommand($cmd, $repoPath);
+
+    $commits = [];
+    if ($result['exit_code'] === 0 && !empty($result['output'])) {
+        $lines = explode("\n", $result['output']);
+        foreach ($lines as $line) {
+            $parts = explode("\x1f", $line);
+            if (count($parts) >= 4) {
+                $commits[] = [
+                    'hash' => $parts[0],
+                    'author' => $parts[1],
+                    'date' => $parts[2],
+                    'summary' => $parts[3]
+                ];
+            }
+        }
+    }
+
+    jsonResponse([
+        'commits' => $commits,
+        'count' => count($commits)
+    ]);
+}
+
+// Fallback 404
+jsonResponse(['error' => 'Endpoint not found.'], 404);
