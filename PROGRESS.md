@@ -34,7 +34,8 @@ Each sub-task within a feature branch receives granular, descriptive commits wit
 | **Phase 1** | Launcher & Build Scripts | ✅ Completed | `build.bat`, `launcher.cs` (GitFlow.exe ~7 KB) |
 | **Phase 2** | Local Backend API | ✅ Completed | `server.php` with static router & `/api/git`, `/api/status`, `/api/diff`, `/api/commit`, `/api/sync`, `/api/branches` |
 | **Phase 3** | Vendored Assets & Styles | ✅ Completed | `public/css/bootstrap.min.css`, `public/css/xterm.min.css`, `public/css/app.css`, `public/js/xterm.min.js` |
-| **Phase 4** | 3-Pane GitHub Desktop GUI | ⏳ In Progress | `public/index.html`, `public/js/git-gui.js` (staging, diffs, commits, branches, repo selector) |
+| **Phase 4** | 3-Pane GitHub Desktop GUI | ✅ Completed | `public/index.html`, `public/js/git-gui.js` (staging, diffs, commits, branches, repo selector) |
+| **Phase 5** | Terminal & Dummy Playground | ⏳ In Progress | `public/playground.html`, `public/js/terminal-real.js`, `public/js/playground-dummy.js` |
 | **Phase 5** | Terminal & Dummy Playground | ⚪ Pending | `public/playground.html`, `public/js/terminal-real.js`, `public/js/playground-dummy.js` |
 | **Phase 6** | End-to-End Build & Verification | ⚪ Pending | Compile `GitFlow.exe`, verify server endpoints, test UI & Edge app launch |
 
