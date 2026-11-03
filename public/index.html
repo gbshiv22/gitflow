@@ -93,6 +93,65 @@
       <button class="topbar-btn" id="btnTogglePlayground" title="Toggle Git Learning Lab">
         🎓 Learning Lab
       </button>
+
+      <div class="topbar-divider"></div>
+
+      <!-- Quick Actions -->
+      <button class="topbar-btn" id="btnOpenVSCode" title="Open in VS Code">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M14 3.5a.5.5 0 0 0-.74-.44L8.5 5.94 5.34 3.12a.5.5 0 0 0-.67.03l-2.5 2.5a.5.5 0 0 0 0 .71L4.35 8.5 2.17 10.64a.5.5 0 0 0 0 .71l2.5 2.5a.5.5 0 0 0 .67.03L8.5 11.06l4.76 2.88a.5.5 0 0 0 .74-.44V3.5z"/>
+        </svg>
+        VS Code
+      </button>
+
+      <button class="topbar-btn" id="btnOpenExplorer" title="Open in Windows Explorer">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M.54 3.87.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.826a2 2 0 0 1-1.991-1.819l-.637-7a2 2 0 0 1 .342-1.31z"/>
+        </svg>
+      </button>
+
+      <div class="topbar-divider"></div>
+
+      <!-- Settings Button -->
+      <button class="topbar-btn" id="btnOpenSettings" title="Options / Preferences (Ctrl + ,)">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/>
+          <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"/>
+        </svg>
+      </button>
+
+      <!-- User Profile & Account Dropdown -->
+      <div class="dropdown">
+        <button class="topbar-btn dropdown-toggle" id="userProfileBtn" title="Git Author & GitHub Profile">
+          <span id="userAvatarContainer">
+            <span class="user-avatar-circle" id="topbarAvatarInitial">?</span>
+          </span>
+          <span id="topbarUserName" style="max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Profile</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end" id="userProfileMenu" style="width: 270px;">
+          <div class="profile-card-header">
+            <div id="profileMenuAvatarContainer">
+              <span class="user-avatar-circle" style="width:34px;height:34px;font-size:14px;" id="profileMenuInitial">?</span>
+            </div>
+            <div style="overflow:hidden; flex:1;">
+              <div style="font-weight:600; color:#fff; text-overflow:ellipsis; overflow:hidden;" id="profileMenuName">Git User</div>
+              <div style="font-size:11px; color:var(--text-muted); text-overflow:ellipsis; overflow:hidden;" id="profileMenuEmail">No email</div>
+            </div>
+          </div>
+          <li class="px-3 py-1" style="font-size:11px;" id="profileMenuGitHubStatus">
+            <span class="badge bg-secondary" id="githubStatusBadge">GitHub: Not Connected</span>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="#" id="menuItemAccountTab">👤 GitHub Account...</a></li>
+          <li><a class="dropdown-item" href="#" id="menuItemGitConfigTab">🏷️ Git Author Settings...</a></li>
+          <li><a class="dropdown-item" href="#" id="menuItemRepoSettingsTab">📁 Repository Settings...</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item text-primary" href="#" id="menuItemSignIn">🔑 Sign In to GitHub...</a></li>
+          <li><a class="dropdown-item text-danger" href="#" id="menuItemSignOut" style="display:none;">🚪 Sign Out of GitHub</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="#" id="menuItemAllSettings">⚙️ Options & Preferences...</a></li>
+        </ul>
+      </div>
     </div>
   </header>
 
@@ -191,6 +250,232 @@
         <div class="modal-footer border-secondary">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnSubmitNewBranch">Create branch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Preferences Modal (Zero Bootstrap JS Dependent) -->
+  <div class="modal-backdrop-custom" id="settingsModalBackdrop">
+    <div class="settings-dialog">
+      <!-- Modal Header -->
+      <div class="settings-modal-header">
+        <div class="d-flex align-items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" class="text-primary">
+            <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/>
+            <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"/>
+          </svg>
+          <span style="font-weight: 600; font-size: 14px; color: #fff;">Options & Preferences</span>
+        </div>
+        <button type="button" class="topbar-btn" id="btnCloseSettingsModal" style="padding: 2px 7px;">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="settings-modal-body">
+        <!-- Sidebar Navigation -->
+        <div class="settings-sidebar">
+          <button class="settings-tab-btn active" data-tab="accounts">
+            <span>👤</span> Accounts
+          </button>
+          <button class="settings-tab-btn" data-tab="git-identity">
+            <span>🏷️</span> Git Identity
+          </button>
+          <button class="settings-tab-btn" data-tab="repository">
+            <span>📁</span> Repository & Remotes
+          </button>
+          <button class="settings-tab-btn" data-tab="appearance">
+            <span>🎨</span> Appearance & Layout
+          </button>
+          <button class="settings-tab-btn" data-tab="about">
+            <span>ℹ️</span> About GitFlow
+          </button>
+        </div>
+
+        <!-- Content Area -->
+        <div class="settings-content-pane">
+          
+          <!-- TAB 1: ACCOUNTS -->
+          <div class="settings-tab-content" id="tabContentAccounts">
+            <div class="settings-section-title">GitHub Account</div>
+            <div class="settings-section-desc">Manage your connection to GitHub.com for remote repository synchronization and author avatar.</div>
+
+            <!-- Signed-In View -->
+            <div id="githubSignedInCard" class="settings-card" style="display: none;">
+              <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="d-flex align-items-center gap-3">
+                  <img id="modalGithubAvatar" src="" class="rounded-circle border border-secondary" style="width: 48px; height: 48px;" alt="Avatar">
+                  <div>
+                    <div style="font-weight: 600; font-size: 14px; color: #fff;" id="modalGithubName">Name</div>
+                    <div class="text-muted" style="font-size: 12px;" id="modalGithubLogin">@login</div>
+                  </div>
+                </div>
+                <span class="badge bg-success">Connected</span>
+              </div>
+              <div class="mb-3 text-muted" style="font-size: 12px;" id="modalGithubBio"></div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-danger btn-sm" id="btnModalSignOut">Sign Out of GitHub</button>
+                <a href="#" target="_blank" class="btn btn-outline-secondary btn-sm" id="btnModalViewGitHubProfile">View Profile on GitHub ↗</a>
+              </div>
+            </div>
+
+            <!-- Signed-Out View -->
+            <div id="githubSignedOutCard" class="settings-card">
+              <div class="settings-card-header">
+                <span>Sign in with GitHub Personal Access Token (PAT)</span>
+                <span class="badge bg-secondary">Offline / Standalone</span>
+              </div>
+              <p class="text-muted" style="font-size: 12px; margin-bottom: 12px;">
+                Link your GitHub account using a personal access token with <code>repo</code>, <code>read:user</code>, and <code>user:email</code> scopes.
+              </p>
+              
+              <div class="settings-group">
+                <label class="settings-label" for="githubTokenInput">Personal Access Token</label>
+                <div class="d-flex gap-2">
+                  <input type="password" id="githubTokenInput" class="commit-input mb-0" placeholder="ghp_xxxxxxxxxxxx or github_pat_xxxxxxxxxxxx" autocomplete="off">
+                  <button class="btn btn-primary btn-sm text-nowrap px-3" id="btnModalSignIn">Sign In</button>
+                </div>
+                <div class="mt-2" style="font-size: 11px;">
+                  <a href="https://github.com/settings/tokens/new?scopes=repo,read:user,user:email&description=GitFlow%20Desktop" target="_blank" class="text-primary text-decoration-none">
+                    🔑 Generate a new token on GitHub ↗
+                  </a>
+                </div>
+              </div>
+
+              <div id="authAlertBox" class="alert alert-danger py-2 px-3 mt-2" style="display: none; font-size: 12px;"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: GIT IDENTITY -->
+          <div class="settings-tab-content" id="tabContentGitIdentity" style="display: none;">
+            <div class="settings-section-title">Git Author Identity</div>
+            <div class="settings-section-desc">These values are attached to every commit you create to attribute your changes.</div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Global Configuration (All Repositories)</span>
+                <span class="badge bg-primary">Global Git</span>
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="globalGitNameInput">Global Name (user.name)</label>
+                <input type="text" id="globalGitNameInput" class="commit-input" placeholder="e.g. Jane Doe">
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="globalGitEmailInput">Global Email (user.email)</label>
+                <input type="email" id="globalGitEmailInput" class="commit-input" placeholder="e.g. jane@example.com">
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="globalDefaultBranchInput">Default New Branch (init.defaultBranch)</label>
+                <input type="text" id="globalDefaultBranchInput" class="commit-input" placeholder="main">
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Repository Override (Current Repo Only)</span>
+                <span class="badge bg-secondary">Local Git</span>
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="localGitNameInput">Local Name (Leave empty to use Global)</label>
+                <input type="text" id="localGitNameInput" class="commit-input" placeholder="Inherited from global">
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="localGitEmailInput">Local Email (Leave empty to use Global)</label>
+                <input type="email" id="localGitEmailInput" class="commit-input" placeholder="Inherited from global">
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between">
+              <button class="btn btn-success btn-sm px-3" id="btnSaveGitIdentity">Save Git Configuration</button>
+              <span id="gitIdentityFeedback" class="text-success" style="display: none; font-size: 12px;">✓ Configuration updated successfully</span>
+            </div>
+          </div>
+
+          <!-- TAB 3: REPOSITORY & REMOTES -->
+          <div class="settings-tab-content" id="tabContentRepository" style="display: none;">
+            <div class="settings-section-title">Current Repository</div>
+            <div class="settings-section-desc">Manage remote connections and quick access for the active repository.</div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Working Directory</span>
+              </div>
+              <div class="text-muted mb-3 font-monospace" style="font-size: 12px; word-break: break-all;" id="settingsActiveRepoPath">Loading...</div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-light btn-sm" id="btnModalOpenExplorer">📁 Open in Explorer</button>
+                <button class="btn btn-outline-light btn-sm" id="btnModalOpenVSCode">💻 Open in VS Code</button>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Remote Repository (Origin)</span>
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="settingsRemoteUrlInput">Fetch & Push URL</label>
+                <input type="text" id="settingsRemoteUrlInput" class="commit-input" placeholder="https://github.com/owner/repo.git">
+              </div>
+              <div class="d-flex align-items-center justify-content-between">
+                <button class="btn btn-primary btn-sm" id="btnSaveRemoteUrl">Update Remote URL</button>
+                <span id="remoteFeedback" class="text-success" style="display: none; font-size: 12px;">✓ Remote URL updated</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: APPEARANCE & LAYOUT -->
+          <div class="settings-tab-content" id="tabContentAppearance" style="display: none;">
+            <div class="settings-section-title">Appearance & Layout</div>
+            <div class="settings-section-desc">Customize interface theme and dock orientation.</div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">Theme</div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="appThemeRadio" id="themeDark" value="dark" checked>
+                <label class="form-check-label text-light" for="themeDark">GitHub Dark (Default)</label>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">Terminal & Learning Lab Docking</div>
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="dockPosRadio" id="dockPosBottom" value="bottom">
+                <label class="form-check-label text-light" for="dockPosBottom">Bottom Drawer (Slide-up)</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="dockPosRadio" id="dockPosRight" value="right">
+                <label class="form-check-label text-light" for="dockPosRight">Right Sidebar (Split View)</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: ABOUT -->
+          <div class="settings-tab-content" id="tabContentAbout" style="display: none;">
+            <div class="settings-section-title">About GitFlow Desktop</div>
+            <div class="settings-section-desc">System information, runtime diagnostics, and memory benchmark.</div>
+
+            <div class="settings-card">
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="brand-badge m-0">
+                  <svg width="28" height="28" viewBox="0 0 16 16" fill="currentColor">
+                    <path fill-rule="evenodd" d="M11.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122V6A2.5 2.5 0 0110 8.5H6a1 1 0 00-1 1v1.128a2.251 2.251 0 11-1.5 0V5.372a2.25 2.25 0 111.5 0v1.836A2.492 2.492 0 016 7h4a1 1 0 001-1v-.628A2.25 2.25 0 019.5 3.25zM4.25 12a.75.75 0 100 1.5.75.75 0 000-1.5zM3.5 3.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0z"></path>
+                  </svg>
+                </div>
+                <div>
+                  <div style="font-weight: 700; font-size: 16px; color: #fff;">GitFlow Desktop</div>
+                  <div class="text-muted" style="font-size: 12px;">Version 1.1.0 • Standalone Edition</div>
+                </div>
+              </div>
+              <p class="text-muted" style="font-size: 12px; margin-bottom: 12px;">
+                An ultra-lightweight, zero-bloat standalone Windows alternative to GitHub Desktop with an on-demand, toggleable interactive Git Playground and Real Terminal.
+              </p>
+              <div class="row g-2 text-muted" style="font-size: 12px;">
+                <div class="col-6"><strong>RAM Footprint:</strong> <span class="badge bg-success">~45–60 MB</span></div>
+                <div class="col-6"><strong>Build Tools:</strong> Zero npm / Zero Vite / Zero Webpack</div>
+                <div class="col-6"><strong>Engine:</strong> Microsoft Edge App Mode</div>
+                <div class="col-6"><strong>Backend:</strong> Native PHP 8.4 CLI Server</div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>

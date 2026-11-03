@@ -39,18 +39,20 @@ Each sub-task within a feature branch receives granular, descriptive commits wit
 | **Phase 5** | Terminal & Dummy Playground | ✅ Completed | `public/playground.html`, `public/js/terminal-real.js`, `public/js/playground-dummy.js` |
 | **Phase 6** | End-to-End Build & Verification | ✅ Completed | Compiled `GitFlow.exe`, verified static/API routing, and validated end-to-end functionality |
 | **Phase 7** | Terminal Docking & Fullscreen | ✅ Completed | Right/Bottom docking, Fullscreen toggle, drag resizer handles, fit addon, and overflow scrolling |
+| **Phase 8** | Settings, Profile & GitHub Auth | ✅ Completed | Options modal, Git identity config, GitHub PAT sign-in/out, user profile avatar, repository remotes, and quick external app launchers |
 
 ---
 
 ## Verification Results
 - **Launcher Build**: `GitFlow.exe` compiled in ~0.5s with Windows built-in `csc.exe` (~7 KB binary size).
-- **PHP Backend API**: Verified static file serving (`/index.html`, `/css/app.css`, `/playground.html`) and JSON endpoints (`/api/repo-info`, `/api/status`, `/api/diff`, `/api/commit`, `/api/sync`, `/api/branches`, `/api/history`, `/api/git`).
+- **PHP Backend API**: Verified static file serving (`/index.html`, `/css/app.css`, `/playground.html`) and JSON endpoints (`/api/repo-info`, `/api/status`, `/api/diff`, `/api/commit`, `/api/sync`, `/api/branches`, `/api/history`, `/api/git`, `/api/user`, `/api/config`, `/api/auth/github`, `/api/auth/signout`, `/api/remotes`, `/api/open-external`).
 - **RAM Footprint**: Under 60 MB total by launching Edge in `--app` mode and lightweight local PHP CLI backend without Electron or heavy Node dependencies.
 - **Git Playground & Terminal**: Lazy-loaded on demand in the slide-up drawer (0 MB RAM footprint when closed/unused).
+- **Settings & Profile**: Dedicated options modal with multi-tab configuration (GitHub Accounts, Git Author user.name/user.email, Repository Remotes, Appearance, and About info).
 - **GitHub Sync**: All milestone branches and `main` published to remote repository `https://github.com/gbshiv22/gitflow`.
 
 ---
 
 ## Current Status
-- All core phases (1 through 7) implemented, bundled with portable runtime, verified, and synchronized with remote GitHub repository. Ready for next features or enhancements.
+- All phases (1 through 8) implemented, bundled with portable runtime, verified, and synchronized. Complete GitHub Desktop alternative feature set with zero Electron overhead.
 

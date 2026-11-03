@@ -122,6 +122,86 @@ function runCommand($command, $cwd) {
     ];
 }
 
+function getAppConfigPath() {
+    $appData = getenv('APPDATA');
+    if (!$appData) {
+        $appData = sys_get_temp_dir();
+    }
+    $dir = $appData . DIRECTORY_SEPARATOR . 'GitFlow';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    return $dir . DIRECTORY_SEPARATOR . 'config.json';
+}
+
+function loadAppConfig() {
+    $path = getAppConfigPath();
+    if (file_exists($path)) {
+        $data = json_decode(file_get_contents($path), true);
+        if (is_array($data)) return $data;
+    }
+    return [];
+}
+
+function saveAppConfig($config) {
+    $path = getAppConfigPath();
+    file_put_contents($path, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+}
+
+function fetchGitHubUser($token) {
+    if (empty($token)) return null;
+
+    if (extension_loaded('curl')) {
+        $ch = curl_init('https://api.github.com/user');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => [
+                'User-Agent: GitFlow-Desktop/1.1',
+                'Authorization: Bearer ' . $token,
+                'Accept: application/vnd.github+json'
+            ],
+            CURLOPT_TIMEOUT => 8,
+            CURLOPT_SSL_VERIFYPEER => true
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode === 200 && $response) {
+            $data = json_decode($response, true);
+            if (is_array($data) && !empty($data['login'])) {
+                return $data;
+            }
+        }
+    }
+
+    // Resilient fallback: Native Windows curl.exe (built-in on Windows 10/11)
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+    $cmd = 'curl.exe -s -H "User-Agent: GitFlow-Desktop" -H "Authorization: Bearer ' . addslashes($token) . '" -H "Accept: application/vnd.github+json" https://api.github.com/user';
+    $process = proc_open($cmd, $descriptors, $pipes, __DIR__, null, ['bypass_shell' => true]);
+    if (is_resource($process)) {
+        fclose($pipes[0]);
+        $stdout = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        if (!empty($stdout)) {
+            $data = json_decode(trim($stdout), true);
+            if (is_array($data) && !empty($data['login'])) {
+                return $data;
+            }
+        }
+    }
+
+    return null;
+}
+
 // -------------------------------------------------------------
 // 3. API Router
 // -------------------------------------------------------------
@@ -458,5 +538,247 @@ if ($uri === '/api/history' && $method === 'GET') {
     ]);
 }
 
+// GET /api/user?path=...
+if ($uri === '/api/user' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    $globalName = trim(runCommand('git config --global user.name', $repoPath)['output']);
+    $globalEmail = trim(runCommand('git config --global user.email', $repoPath)['output']);
+    $localName = trim(runCommand('git config --local user.name', $repoPath)['output']);
+    $localEmail = trim(runCommand('git config --local user.email', $repoPath)['output']);
+
+    $config = loadAppConfig();
+    $githubUser = $config['github_user'] ?? null;
+
+    jsonResponse([
+        'git' => [
+            'name' => $localName ?: $globalName,
+            'email' => $localEmail ?: $globalEmail,
+            'global_name' => $globalName,
+            'global_email' => $globalEmail,
+            'local_name' => $localName,
+            'local_email' => $localEmail,
+            'has_local' => !empty($localName) || !empty($localEmail)
+        ],
+        'github' => $githubUser,
+        'is_signed_in' => !empty($githubUser)
+    ]);
+}
+
+// POST /api/auth/github
+if ($uri === '/api/auth/github' && $method === 'POST') {
+    $body = getJsonInput();
+    $token = trim($body['token'] ?? '');
+
+    if (empty($token)) {
+        jsonResponse(['error' => 'Personal Access Token is required.'], 400);
+    }
+
+    $userData = fetchGitHubUser($token);
+    if (!$userData || empty($userData['login'])) {
+        jsonResponse([
+            'error' => 'Authentication failed. Please verify your Personal Access Token has repo and user scopes.'
+        ], 401);
+    }
+
+    $config = loadAppConfig();
+    $config['github_token'] = $token;
+    $config['github_user'] = [
+        'login' => $userData['login'] ?? '',
+        'name' => $userData['name'] ?? $userData['login'] ?? '',
+        'email' => $userData['email'] ?? '',
+        'avatar_url' => $userData['avatar_url'] ?? '',
+        'html_url' => $userData['html_url'] ?? '',
+        'bio' => $userData['bio'] ?? '',
+        'public_repos' => $userData['public_repos'] ?? 0,
+        'signed_in_at' => date('Y-m-d H:i:s')
+    ];
+    saveAppConfig($config);
+
+    jsonResponse([
+        'success' => true,
+        'user' => $config['github_user']
+    ]);
+}
+
+// POST /api/auth/signout
+if ($uri === '/api/auth/signout' && $method === 'POST') {
+    $config = loadAppConfig();
+    unset($config['github_token'], $config['github_user']);
+    saveAppConfig($config);
+
+    jsonResponse(['success' => true]);
+}
+
+// GET /api/config?path=...
+if ($uri === '/api/config' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    $globalName = trim(runCommand('git config --global user.name', $repoPath)['output']);
+    $globalEmail = trim(runCommand('git config --global user.email', $repoPath)['output']);
+    $localName = trim(runCommand('git config --local user.name', $repoPath)['output']);
+    $localEmail = trim(runCommand('git config --local user.email', $repoPath)['output']);
+    $defaultBranch = trim(runCommand('git config --global init.defaultBranch', $repoPath)['output']) ?: 'main';
+    $coreEditor = trim(runCommand('git config --global core.editor', $repoPath)['output']);
+
+    $config = loadAppConfig();
+    $uiSettings = $config['settings'] ?? [
+        'theme' => 'dark',
+        'external_editor' => 'vscode',
+        'auto_fetch' => true,
+        'confirm_discard' => true
+    ];
+
+    jsonResponse([
+        'global_name' => $globalName,
+        'global_email' => $globalEmail,
+        'local_name' => $localName,
+        'local_email' => $localEmail,
+        'default_branch' => $defaultBranch,
+        'core_editor' => $coreEditor,
+        'settings' => $uiSettings
+    ]);
+}
+
+// POST /api/config
+if ($uri === '/api/config' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    // Update global git config
+    if (isset($body['global_name'])) {
+        $val = trim($body['global_name']);
+        runCommand('git config --global user.name ' . escapeshellarg($val), $repoPath);
+    }
+    if (isset($body['global_email'])) {
+        $val = trim($body['global_email']);
+        runCommand('git config --global user.email ' . escapeshellarg($val), $repoPath);
+    }
+    if (isset($body['default_branch'])) {
+        $val = trim($body['default_branch']);
+        if (!empty($val)) {
+            runCommand('git config --global init.defaultBranch ' . escapeshellarg($val), $repoPath);
+        }
+    }
+    if (isset($body['core_editor'])) {
+        $val = trim($body['core_editor']);
+        if (!empty($val)) {
+            runCommand('git config --global core.editor ' . escapeshellarg($val), $repoPath);
+        }
+    }
+
+    // Update local repo git config if requested
+    if (!empty($repoPath)) {
+        if (isset($body['local_name'])) {
+            $val = trim($body['local_name']);
+            if ($val !== '') {
+                runCommand('git config --local user.name ' . escapeshellarg($val), $repoPath);
+            } else {
+                runCommand('git config --local --unset user.name', $repoPath);
+            }
+        }
+        if (isset($body['local_email'])) {
+            $val = trim($body['local_email']);
+            if ($val !== '') {
+                runCommand('git config --local user.email ' . escapeshellarg($val), $repoPath);
+            } else {
+                runCommand('git config --local --unset user.email', $repoPath);
+            }
+        }
+    }
+
+    // Update UI settings
+    if (isset($body['settings']) && is_array($body['settings'])) {
+        $config = loadAppConfig();
+        $config['settings'] = array_merge($config['settings'] ?? [], $body['settings']);
+        saveAppConfig($config);
+    }
+
+    jsonResponse(['success' => true]);
+}
+
+// GET /api/remotes?path=...
+if ($uri === '/api/remotes' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    $res = runCommand('git remote -v', $repoPath);
+    $remotes = [];
+
+    if ($res['exit_code'] === 0 && !empty($res['output'])) {
+        $lines = explode("\n", $res['output']);
+        foreach ($lines as $line) {
+            if (preg_match('/^([^\s]+)\s+([^\s]+)\s+\((fetch|push)\)$/', trim($line), $m)) {
+                $remotes[] = [
+                    'name' => $m[1],
+                    'url' => $m[2],
+                    'type' => $m[3]
+                ];
+            }
+        }
+    }
+
+    jsonResponse(['remotes' => $remotes]);
+}
+
+// POST /api/remotes
+if ($uri === '/api/remotes' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $action = $body['action'] ?? 'set-url'; // set-url, add, remove
+    $name = trim($body['name'] ?? 'origin');
+    $url = trim($body['url'] ?? '');
+
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Path is required.'], 400);
+    }
+
+    if ($action === 'set-url') {
+        if (empty($url)) jsonResponse(['error' => 'Remote URL is required.'], 400);
+        $cmd = "git remote set-url " . escapeshellarg($name) . " " . escapeshellarg($url);
+    } elseif ($action === 'add') {
+        if (empty($url)) jsonResponse(['error' => 'Remote URL is required.'], 400);
+        $cmd = "git remote add " . escapeshellarg($name) . " " . escapeshellarg($url);
+    } elseif ($action === 'remove') {
+        $cmd = "git remote remove " . escapeshellarg($name);
+    } else {
+        jsonResponse(['error' => 'Invalid action.'], 400);
+    }
+
+    $res = runCommand($cmd, $repoPath);
+    jsonResponse($res);
+}
+
+// POST /api/open-external
+if ($uri === '/api/open-external' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $target = $body['target'] ?? 'explorer'; // explorer, vscode
+
+    if (empty($repoPath) || !is_dir($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    if ($target === 'explorer') {
+        pclose(popen('start "" explorer.exe ' . escapeshellarg($repoPath), 'r'));
+    } elseif ($target === 'vscode') {
+        pclose(popen('code ' . escapeshellarg($repoPath), 'r'));
+    }
+
+    jsonResponse(['success' => true]);
+}
+
 // Fallback 404
 jsonResponse(['error' => 'Endpoint not found.'], 404);
+

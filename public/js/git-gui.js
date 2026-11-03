@@ -74,7 +74,59 @@ class GitGui {
       fullscreenIcon: document.getElementById('fullscreenIcon'),
       btnCloseDrawer: document.getElementById('btnCloseDrawer'),
       resizerTop: document.getElementById('resizerTop'),
-      resizerLeft: document.getElementById('resizerLeft')
+      resizerLeft: document.getElementById('resizerLeft'),
+
+      // Topbar Quick Actions, Settings & Profile
+      btnOpenVSCode: document.getElementById('btnOpenVSCode'),
+      btnOpenExplorer: document.getElementById('btnOpenExplorer'),
+      btnOpenSettings: document.getElementById('btnOpenSettings'),
+      userProfileBtn: document.getElementById('userProfileBtn'),
+      userProfileMenu: document.getElementById('userProfileMenu'),
+      topbarAvatarInitial: document.getElementById('topbarAvatarInitial'),
+      topbarUserName: document.getElementById('topbarUserName'),
+      userAvatarContainer: document.getElementById('userAvatarContainer'),
+      profileMenuAvatarContainer: document.getElementById('profileMenuAvatarContainer'),
+      profileMenuInitial: document.getElementById('profileMenuInitial'),
+      profileMenuName: document.getElementById('profileMenuName'),
+      profileMenuEmail: document.getElementById('profileMenuEmail'),
+      githubStatusBadge: document.getElementById('githubStatusBadge'),
+      menuItemAccountTab: document.getElementById('menuItemAccountTab'),
+      menuItemGitConfigTab: document.getElementById('menuItemGitConfigTab'),
+      menuItemRepoSettingsTab: document.getElementById('menuItemRepoSettingsTab'),
+      menuItemSignIn: document.getElementById('menuItemSignIn'),
+      menuItemSignOut: document.getElementById('menuItemSignOut'),
+      menuItemAllSettings: document.getElementById('menuItemAllSettings'),
+
+      // Settings Modal
+      settingsModalBackdrop: document.getElementById('settingsModalBackdrop'),
+      btnCloseSettingsModal: document.getElementById('btnCloseSettingsModal'),
+      settingsTabBtns: document.querySelectorAll('.settings-tab-btn'),
+      githubSignedInCard: document.getElementById('githubSignedInCard'),
+      githubSignedOutCard: document.getElementById('githubSignedOutCard'),
+      modalGithubAvatar: document.getElementById('modalGithubAvatar'),
+      modalGithubName: document.getElementById('modalGithubName'),
+      modalGithubLogin: document.getElementById('modalGithubLogin'),
+      modalGithubBio: document.getElementById('modalGithubBio'),
+      btnModalSignOut: document.getElementById('btnModalSignOut'),
+      btnModalViewGitHubProfile: document.getElementById('btnModalViewGitHubProfile'),
+      githubTokenInput: document.getElementById('githubTokenInput'),
+      btnModalSignIn: document.getElementById('btnModalSignIn'),
+      authAlertBox: document.getElementById('authAlertBox'),
+      globalGitNameInput: document.getElementById('globalGitNameInput'),
+      globalGitEmailInput: document.getElementById('globalGitEmailInput'),
+      globalDefaultBranchInput: document.getElementById('globalDefaultBranchInput'),
+      localGitNameInput: document.getElementById('localGitNameInput'),
+      localGitEmailInput: document.getElementById('localGitEmailInput'),
+      btnSaveGitIdentity: document.getElementById('btnSaveGitIdentity'),
+      gitIdentityFeedback: document.getElementById('gitIdentityFeedback'),
+      settingsActiveRepoPath: document.getElementById('settingsActiveRepoPath'),
+      btnModalOpenExplorer: document.getElementById('btnModalOpenExplorer'),
+      btnModalOpenVSCode: document.getElementById('btnModalOpenVSCode'),
+      settingsRemoteUrlInput: document.getElementById('settingsRemoteUrlInput'),
+      btnSaveRemoteUrl: document.getElementById('btnSaveRemoteUrl'),
+      remoteFeedback: document.getElementById('remoteFeedback'),
+      dockPosBottom: document.getElementById('dockPosBottom'),
+      dockPosRight: document.getElementById('dockPosRight')
     };
   }
 
@@ -103,7 +155,7 @@ class GitGui {
     this.dom.commitSummaryInput.addEventListener('input', () => this.validateCommitButton());
     this.dom.btnCommit.addEventListener('click', () => this.handleCommit());
 
-    // Keyboard shortcuts: Ctrl+Enter to commit, Ctrl+\ to toggle terminal
+    // Keyboard shortcuts: Ctrl+Enter to commit, Ctrl+\ to toggle terminal, Ctrl+, for Settings
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         if (!this.dom.btnCommit.disabled) {
@@ -114,11 +166,126 @@ class GitGui {
         e.preventDefault();
         this.toggleDrawer('terminal');
       }
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        this.openSettingsModal('accounts');
+      }
+      if (e.key === 'Escape') {
+        if (this.dom.settingsModalBackdrop.classList.contains('show')) {
+          this.closeSettingsModal();
+        }
+        document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+      }
       if (e.key === 'F5') {
         e.preventDefault();
         this.refreshStatus();
       }
     });
+
+    // Universal Dropdown Toggle (Zero Bootstrap JS dependency)
+    document.querySelectorAll('.dropdown-toggle').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const parentDropdown = btn.closest('.dropdown');
+        const menu = parentDropdown ? parentDropdown.querySelector('.dropdown-menu') : null;
+        const isAlreadyOpen = menu && menu.classList.contains('show');
+
+        document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+        if (menu && !isAlreadyOpen) {
+          menu.classList.add('show');
+        }
+      });
+    });
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+    });
+
+    // Quick Actions
+    if (this.dom.btnOpenVSCode) {
+      this.dom.btnOpenVSCode.addEventListener('click', () => this.openExternal('vscode'));
+    }
+    if (this.dom.btnOpenExplorer) {
+      this.dom.btnOpenExplorer.addEventListener('click', () => this.openExternal('explorer'));
+    }
+
+    // Settings Modal
+    if (this.dom.btnOpenSettings) {
+      this.dom.btnOpenSettings.addEventListener('click', () => this.openSettingsModal('accounts'));
+    }
+    if (this.dom.btnCloseSettingsModal) {
+      this.dom.btnCloseSettingsModal.addEventListener('click', () => this.closeSettingsModal());
+    }
+    this.dom.settingsModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === this.dom.settingsModalBackdrop) {
+        this.closeSettingsModal();
+      }
+    });
+
+    // Settings Sidebar Tabs
+    this.dom.settingsTabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        this.switchSettingsTab(tab);
+      });
+    });
+
+    // Profile Dropdown Menu Items
+    if (this.dom.menuItemAccountTab) {
+      this.dom.menuItemAccountTab.addEventListener('click', (e) => { e.preventDefault(); this.openSettingsModal('accounts'); });
+    }
+    if (this.dom.menuItemGitConfigTab) {
+      this.dom.menuItemGitConfigTab.addEventListener('click', (e) => { e.preventDefault(); this.openSettingsModal('git-identity'); });
+    }
+    if (this.dom.menuItemRepoSettingsTab) {
+      this.dom.menuItemRepoSettingsTab.addEventListener('click', (e) => { e.preventDefault(); this.openSettingsModal('repository'); });
+    }
+    if (this.dom.menuItemSignIn) {
+      this.dom.menuItemSignIn.addEventListener('click', (e) => { e.preventDefault(); this.openSettingsModal('accounts'); });
+    }
+    if (this.dom.menuItemSignOut) {
+      this.dom.menuItemSignOut.addEventListener('click', (e) => { e.preventDefault(); this.handleSignOut(); });
+    }
+    if (this.dom.menuItemAllSettings) {
+      this.dom.menuItemAllSettings.addEventListener('click', (e) => { e.preventDefault(); this.openSettingsModal('accounts'); });
+    }
+
+    // Modal Action Buttons
+    if (this.dom.btnModalSignIn) {
+      this.dom.btnModalSignIn.addEventListener('click', () => this.handleSignIn());
+    }
+    if (this.dom.btnModalSignOut) {
+      this.dom.btnModalSignOut.addEventListener('click', () => this.handleSignOut());
+    }
+    if (this.dom.btnSaveGitIdentity) {
+      this.dom.btnSaveGitIdentity.addEventListener('click', () => this.saveGitIdentity());
+    }
+    if (this.dom.btnSaveRemoteUrl) {
+      this.dom.btnSaveRemoteUrl.addEventListener('click', () => this.saveRemoteUrl());
+    }
+    if (this.dom.btnModalOpenExplorer) {
+      this.dom.btnModalOpenExplorer.addEventListener('click', () => this.openExternal('explorer'));
+    }
+    if (this.dom.btnModalOpenVSCode) {
+      this.dom.btnModalOpenVSCode.addEventListener('click', () => this.openExternal('vscode'));
+    }
+
+    // Dock Radios in Appearance Settings
+    if (this.dom.dockPosBottom) {
+      this.dom.dockPosBottom.addEventListener('change', () => {
+        if (this.dom.dockPosBottom.checked && this.dockPosition !== 'bottom') {
+          this.toggleDockPosition();
+        }
+      });
+    }
+    if (this.dom.dockPosRight) {
+      this.dom.dockPosRight.addEventListener('change', () => {
+        if (this.dom.dockPosRight.checked && this.dockPosition !== 'right') {
+          this.toggleDockPosition();
+        }
+      });
+    }
 
     // Right Tabs (Diff vs History)
     this.dom.tabBtnDiff.addEventListener('click', () => this.switchRightTab('diff'));
@@ -279,6 +446,7 @@ class GitGui {
       } else {
         this.dom.currentRepoName.textContent = 'No repository open';
       }
+      await this.loadUserProfile();
     } catch (err) {
       console.error('Failed to load initial repository:', err);
     }
@@ -295,6 +463,7 @@ class GitGui {
         this.selectedFile = null;
         await this.refreshStatus();
         await this.loadBranches();
+        await this.loadUserProfile();
       } else {
         alert(data.error || 'The specified folder is not a valid Git repository.');
       }
@@ -772,6 +941,291 @@ class GitGui {
       if (window.playgroundLab) {
         window.playgroundLab.lazyInit();
       }
+    }
+  }
+
+  async loadUserProfile() {
+    try {
+      const res = await fetch(`/api/user?path=${encodeURIComponent(this.currentRepo)}`);
+      const data = await res.json();
+
+      const git = data.git || {};
+      const github = data.github || null;
+      const isSigned = data.is_signed_in && github;
+
+      const authorName = (isSigned ? (github.name || github.login) : (git.name || 'Sign in')).trim();
+      const authorEmail = (isSigned ? (github.email || git.email) : (git.email || '')).trim();
+      const initial = (authorName ? authorName.charAt(0).toUpperCase() : '?');
+
+      // Topbar Profile Button
+      if (this.dom.topbarUserName) {
+        this.dom.topbarUserName.textContent = isSigned ? `@${github.login}` : (git.name || 'Profile');
+      }
+
+      if (this.dom.userAvatarContainer) {
+        if (isSigned && github.avatar_url) {
+          this.dom.userAvatarContainer.innerHTML = `<img src="${this.escapeHtml(github.avatar_url)}" class="user-avatar-img" alt="Avatar">`;
+        } else {
+          this.dom.userAvatarContainer.innerHTML = `<span class="user-avatar-circle">${this.escapeHtml(initial)}</span>`;
+        }
+      }
+
+      if (this.dom.profileMenuAvatarContainer) {
+        if (isSigned && github.avatar_url) {
+          this.dom.profileMenuAvatarContainer.innerHTML = `<img src="${this.escapeHtml(github.avatar_url)}" class="rounded-circle border border-secondary" style="width:36px;height:36px;" alt="Avatar">`;
+        } else {
+          this.dom.profileMenuAvatarContainer.innerHTML = `<span class="user-avatar-circle" style="width:36px;height:36px;font-size:15px;">${this.escapeHtml(initial)}</span>`;
+        }
+      }
+
+      // Profile Menu Header
+      if (this.dom.profileMenuName) this.dom.profileMenuName.textContent = authorName;
+      if (this.dom.profileMenuEmail) this.dom.profileMenuEmail.textContent = authorEmail || 'No email configured';
+
+      // GitHub Status & Menu Items
+      if (isSigned) {
+        if (this.dom.githubStatusBadge) {
+          this.dom.githubStatusBadge.className = 'badge bg-success';
+          this.dom.githubStatusBadge.textContent = `GitHub: @${github.login}`;
+        }
+        if (this.dom.menuItemSignIn) this.dom.menuItemSignIn.style.display = 'none';
+        if (this.dom.menuItemSignOut) this.dom.menuItemSignOut.style.display = 'flex';
+
+        // Modal GitHub card
+        if (this.dom.githubSignedInCard) this.dom.githubSignedInCard.style.display = 'block';
+        if (this.dom.githubSignedOutCard) this.dom.githubSignedOutCard.style.display = 'none';
+        if (this.dom.modalGithubAvatar) this.dom.modalGithubAvatar.src = github.avatar_url || '';
+        if (this.dom.modalGithubName) this.dom.modalGithubName.textContent = github.name || github.login;
+        if (this.dom.modalGithubLogin) this.dom.modalGithubLogin.textContent = `@${github.login}` + (github.public_repos ? ` • ${github.public_repos} public repos` : '');
+        if (this.dom.modalGithubBio) this.dom.modalGithubBio.textContent = github.bio || '';
+        if (this.dom.btnModalViewGitHubProfile) this.dom.btnModalViewGitHubProfile.href = github.html_url || `https://github.com/${github.login}`;
+      } else {
+        if (this.dom.githubStatusBadge) {
+          this.dom.githubStatusBadge.className = 'badge bg-secondary';
+          this.dom.githubStatusBadge.textContent = 'GitHub: Not Connected';
+        }
+        if (this.dom.menuItemSignIn) this.dom.menuItemSignIn.style.display = 'flex';
+        if (this.dom.menuItemSignOut) this.dom.menuItemSignOut.style.display = 'none';
+
+        // Modal GitHub card
+        if (this.dom.githubSignedInCard) this.dom.githubSignedInCard.style.display = 'none';
+        if (this.dom.githubSignedOutCard) this.dom.githubSignedOutCard.style.display = 'block';
+      }
+
+      this.currentUserData = data;
+    } catch (err) {
+      console.error('Failed to load user profile:', err);
+    }
+  }
+
+  async openSettingsModal(defaultTab = 'accounts') {
+    this.dom.settingsModalBackdrop.classList.add('show');
+    this.switchSettingsTab(defaultTab);
+    await this.loadGitConfig();
+    await this.loadRemotes();
+    if (this.dom.settingsActiveRepoPath) {
+      this.dom.settingsActiveRepoPath.textContent = this.currentRepo || 'No repository open';
+    }
+  }
+
+  closeSettingsModal() {
+    this.dom.settingsModalBackdrop.classList.remove('show');
+    if (this.dom.authAlertBox) this.dom.authAlertBox.style.display = 'none';
+    if (this.dom.gitIdentityFeedback) this.dom.gitIdentityFeedback.style.display = 'none';
+    if (this.dom.remoteFeedback) this.dom.remoteFeedback.style.display = 'none';
+  }
+
+  switchSettingsTab(tabName) {
+    this.dom.settingsTabBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+
+    const panels = {
+      'accounts': document.getElementById('tabContentAccounts'),
+      'git-identity': document.getElementById('tabContentGitIdentity'),
+      'repository': document.getElementById('tabContentRepository'),
+      'appearance': document.getElementById('tabContentAppearance'),
+      'about': document.getElementById('tabContentAbout')
+    };
+
+    Object.keys(panels).forEach(key => {
+      if (panels[key]) {
+        panels[key].style.display = (key === tabName) ? 'block' : 'none';
+      }
+    });
+
+    // Sync appearance radios
+    if (tabName === 'appearance') {
+      if (this.dockPosition === 'bottom') {
+        this.dom.dockPosBottom.checked = true;
+      } else if (this.dockPosition === 'right') {
+        this.dom.dockPosRight.checked = true;
+      }
+    }
+  }
+
+  async loadGitConfig() {
+    try {
+      const res = await fetch(`/api/config?path=${encodeURIComponent(this.currentRepo)}`);
+      const data = await res.json();
+
+      if (this.dom.globalGitNameInput) this.dom.globalGitNameInput.value = data.global_name || '';
+      if (this.dom.globalGitEmailInput) this.dom.globalGitEmailInput.value = data.global_email || '';
+      if (this.dom.globalDefaultBranchInput) this.dom.globalDefaultBranchInput.value = data.default_branch || 'main';
+      if (this.dom.localGitNameInput) this.dom.localGitNameInput.value = data.local_name || '';
+      if (this.dom.localGitEmailInput) this.dom.localGitEmailInput.value = data.local_email || '';
+    } catch (err) {
+      console.error('Failed to load git config:', err);
+    }
+  }
+
+  async saveGitIdentity() {
+    try {
+      this.dom.btnSaveGitIdentity.disabled = true;
+      this.dom.btnSaveGitIdentity.textContent = 'Saving...';
+
+      const payload = {
+        path: this.currentRepo,
+        global_name: this.dom.globalGitNameInput.value.trim(),
+        global_email: this.dom.globalGitEmailInput.value.trim(),
+        default_branch: this.dom.globalDefaultBranchInput.value.trim() || 'main',
+        local_name: this.dom.localGitNameInput.value.trim(),
+        local_email: this.dom.localGitEmailInput.value.trim()
+      };
+
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      this.dom.btnSaveGitIdentity.disabled = false;
+      this.dom.btnSaveGitIdentity.textContent = 'Save Git Configuration';
+
+      if (data.success) {
+        this.dom.gitIdentityFeedback.style.display = 'inline-block';
+        setTimeout(() => { if (this.dom.gitIdentityFeedback) this.dom.gitIdentityFeedback.style.display = 'none'; }, 3000);
+        await this.loadUserProfile();
+      }
+    } catch (err) {
+      this.dom.btnSaveGitIdentity.disabled = false;
+      this.dom.btnSaveGitIdentity.textContent = 'Save Git Configuration';
+      alert('Error saving Git configuration: ' + err.message);
+    }
+  }
+
+  async handleSignIn() {
+    const token = this.dom.githubTokenInput.value.trim();
+    if (!token) {
+      this.dom.authAlertBox.textContent = 'Please enter a Personal Access Token.';
+      this.dom.authAlertBox.style.display = 'block';
+      return;
+    }
+
+    this.dom.btnModalSignIn.disabled = true;
+    this.dom.btnModalSignIn.textContent = 'Verifying...';
+    this.dom.authAlertBox.style.display = 'none';
+
+    try {
+      const res = await fetch('/api/auth/github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: token })
+      });
+      const data = await res.json();
+
+      this.dom.btnModalSignIn.disabled = false;
+      this.dom.btnModalSignIn.textContent = 'Sign In';
+
+      if (res.ok && data.success) {
+        this.dom.githubTokenInput.value = '';
+        await this.loadUserProfile();
+      } else {
+        this.dom.authAlertBox.textContent = data.error || 'Authentication failed. Check token validity.';
+        this.dom.authAlertBox.style.display = 'block';
+      }
+    } catch (err) {
+      this.dom.btnModalSignIn.disabled = false;
+      this.dom.btnModalSignIn.textContent = 'Sign In';
+      this.dom.authAlertBox.textContent = 'Network error: ' + err.message;
+      this.dom.authAlertBox.style.display = 'block';
+    }
+  }
+
+  async handleSignOut() {
+    if (!confirm('Are you sure you want to sign out of GitHub?')) return;
+    try {
+      await fetch('/api/auth/signout', { method: 'POST' });
+      await this.loadUserProfile();
+    } catch (err) {
+      alert('Sign out error: ' + err.message);
+    }
+  }
+
+  async loadRemotes() {
+    if (!this.currentRepo) return;
+    try {
+      const res = await fetch(`/api/remotes?path=${encodeURIComponent(this.currentRepo)}`);
+      const data = await res.json();
+      const origin = (data.remotes || []).find(r => r.name === 'origin');
+      if (this.dom.settingsRemoteUrlInput) {
+        this.dom.settingsRemoteUrlInput.value = origin ? origin.url : '';
+      }
+    } catch (err) {
+      console.error('Failed to load remotes:', err);
+    }
+  }
+
+  async saveRemoteUrl() {
+    const url = this.dom.settingsRemoteUrlInput.value.trim();
+    if (!url) return;
+
+    try {
+      this.dom.btnSaveRemoteUrl.disabled = true;
+      this.dom.btnSaveRemoteUrl.textContent = 'Updating...';
+
+      const res = await fetch('/api/remotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: this.currentRepo,
+          name: 'origin',
+          url: url,
+          action: 'set-url'
+        })
+      });
+      const data = await res.json();
+
+      this.dom.btnSaveRemoteUrl.disabled = false;
+      this.dom.btnSaveRemoteUrl.textContent = 'Update Remote URL';
+
+      if (data.exit_code === 0) {
+        this.dom.remoteFeedback.style.display = 'inline-block';
+        setTimeout(() => { if (this.dom.remoteFeedback) this.dom.remoteFeedback.style.display = 'none'; }, 3000);
+      } else {
+        alert('Could not update remote:\n' + data.output);
+      }
+    } catch (err) {
+      this.dom.btnSaveRemoteUrl.disabled = false;
+      this.dom.btnSaveRemoteUrl.textContent = 'Update Remote URL';
+      alert('Error updating remote URL: ' + err.message);
+    }
+  }
+
+  async openExternal(target) {
+    if (!this.currentRepo) return;
+    try {
+      await fetch('/api/open-external', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: this.currentRepo,
+          target: target
+        })
+      });
+    } catch (err) {
+      console.error(`Failed to open in ${target}:`, err);
     }
   }
 
