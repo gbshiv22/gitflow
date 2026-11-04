@@ -59,8 +59,8 @@
     }
     .left-pane {
       width: var(--sidebar-width, 320px) !important;
-      min-width: 260px !important;
-      max-width: 500px !important;
+      min-width: 200px !important;
+      max-width: 800px !important;
       flex-shrink: 0 !important;
       height: 100% !important;
       display: flex !important;
@@ -70,22 +70,22 @@
       border-right: 1px solid var(--border-color) !important;
     }
     .sidebar-view-container {
-      display: flex !important;
-      flex-direction: column !important;
-      flex: 1 !important;
-      min-height: 0 !important;
-      width: 100% !important;
-      overflow: hidden !important;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
     }
     .commit-inspector {
-      display: flex !important;
-      flex-direction: column !important;
-      flex: 1 !important;
-      width: 100% !important;
-      height: 100% !important;
-      min-height: 0 !important;
-      overflow: hidden !important;
-      background-color: var(--bg-primary) !important;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background-color: var(--bg-primary);
     }
     .commit-inspector-content {
       display: flex !important;
@@ -150,7 +150,7 @@
       </div>
 
       <!-- Refresh Status Button -->
-      <button class="topbar-btn" id="btnRefreshStatus" title="Refresh Git Status (F5)">
+      <button class="topbar-btn btn-icon-only" id="btnRefreshStatus" title="Refresh Git Status (F5)">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path fill-rule="evenodd" d="M8 3a5 5 0 104.546 2.914.5.5 0 01.908-.417A6 6 0 118 2v1z"></path>
           <path d="M8 4.466V.534a.25.25 0 01.41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 018 4.466z"></path>
@@ -161,21 +161,21 @@
     <!-- Sync Actions & Drawer Toggles -->
     <div class="topbar-section">
       <button class="topbar-btn" id="btnSyncFetch" title="Fetch origin">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
-          <path fill-rule="evenodd" d="M1 8a7 7 0 1011.75-5.042l1.354-1.354A.5.5 0 0115 2v4.5a.5.5 0 01-.5.5H10a.5.5 0 01-.354-.854l1.412-1.412A5.5 5 0 102.5 8a.75.75 0 01-1.5 0z"></path>
+        <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7 7 0 0 1 1.05 8.84a.75.75 0 0 1 .655-.835Zm11.961-.25a.75.75 0 0 1-.834-.657 5.5 5.5 0 0 0-9.592-2.97l1.204 1.204a.25.25 0 0 1-.177.427H.621a.25.25 0 0 1-.25-.25V1.863a.25.25 0 0 1 .427-.177l1.38 1.38A7 7 0 0 1 14.32 7.098a.75.75 0 0 1-.654.837Z"></path>
         </svg>
         <span class="btn-label">Fetch origin</span>
       </button>
 
       <button class="topbar-btn" id="btnSyncPull" title="Pull commits">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06 0L4.22 5.28a.75.75 0 011.06-1.06L8 6.94l2.72-2.72a.75.75 0 011.06 0z"></path>
         </svg>
         <span class="btn-label">Pull</span> <span class="badge bg-secondary" id="behindCountBadge" style="display:none;">0</span>
       </button>
 
       <button class="topbar-btn" id="btnSyncPush" title="Push commits">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path fill-rule="evenodd" d="M2.22 11.78a.75.75 0 010-1.06l4.25-4.25a.75.75 0 011.06 0l4.25 4.25a.75.75 0 01-1.06 1.06L8 9.06l-2.72 2.72a.75.75 0 01-1.06 0z"></path>
         </svg>
         <span class="btn-label">Push</span> <span class="badge bg-primary" id="aheadCountBadge" style="display:none;">0</span>
@@ -196,14 +196,14 @@
 
       <!-- Quick Actions -->
       <button class="topbar-btn" id="btnOpenVSCode" title="Open in VS Code">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M14 3.5a.5.5 0 0 0-.74-.44L8.5 5.94 5.34 3.12a.5.5 0 0 0-.67.03l-2.5 2.5a.5.5 0 0 0 0 .71L4.35 8.5 2.17 10.64a.5.5 0 0 0 0 .71l2.5 2.5a.5.5 0 0 0 .67.03L8.5 11.06l4.76 2.88a.5.5 0 0 0 .74-.44V3.5z"/>
         </svg>
         <span class="btn-label">VS Code</span>
       </button>
 
-      <button class="topbar-btn" id="btnOpenExplorer" title="Open in Windows Explorer">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+      <button class="topbar-btn btn-icon-only" id="btnOpenExplorer" title="Open in Windows Explorer">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M.54 3.87.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.826a2 2 0 0 1-1.991-1.819l-.637-7a2 2 0 0 1 .342-1.31z"/>
         </svg>
       </button>
@@ -211,8 +211,8 @@
       <div class="topbar-divider"></div>
 
       <!-- Theme Switcher Button -->
-      <button class="topbar-btn" id="btnToggleTheme" title="Toggle Theme (Dark / Light)">
-        <span id="themeToggleIcon" class="d-inline-flex align-items-center">
+      <button class="topbar-btn btn-icon-only" id="btnToggleTheme" title="Toggle Theme (Dark / Light)">
+        <span id="themeToggleIcon" class="d-inline-flex align-items-center justify-content-center">
           <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
             <path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"></path>
           </svg>
@@ -220,8 +220,8 @@
       </button>
 
       <!-- Settings Button -->
-      <button class="topbar-btn" id="btnOpenSettings" title="Options / Preferences (Ctrl + ,)">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+      <button class="topbar-btn btn-icon-only" id="btnOpenSettings" title="Options / Preferences (Ctrl + ,)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/>
           <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"/>
         </svg>
@@ -380,15 +380,30 @@
 
       <!-- VIEW 2: History (Commit Log) -->
       <div class="sidebar-view-container" id="historyViewContainer" style="display: none;">
-        <div class="history-search-bar">
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" class="text-muted me-2">
-            <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Z"></path>
-          </svg>
-          <input type="text" class="changes-filter-input" id="historySearchInput" placeholder="Filter commits or search message..." autocomplete="off" spellcheck="false">
+        <div class="history-search-bar d-flex align-items-center gap-1">
+          <div class="position-relative flex-grow-1 d-flex align-items-center">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" class="text-muted ms-2 position-absolute" style="pointer-events: none;">
+              <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Z"></path>
+            </svg>
+            <input type="text" class="changes-filter-input ps-4" id="historySearchInput" placeholder="Filter commits or search message..." autocomplete="off" spellcheck="false">
+          </div>
+          <div class="history-view-toggle d-flex align-items-center gap-1 me-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 active" id="btnHistoryViewGraph" title="Visual Git Graph View" style="height: 24px; font-size: 11px;">
+              <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Z"></path></svg>
+              Graph
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnHistoryViewList" title="Compact List View" style="height: 24px; font-size: 11px;">
+              <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 3.75C2 3.336 2.336 3 2.75 3h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 3.75Zm0 4.25c0-.414.336-.75.75-.75h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 8Zm0 4.25c0-.414.336-.75.75-.75h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 12.25Z"></path></svg>
+              List
+            </button>
+          </div>
         </div>
         <div class="history-list-container" id="historyListContainer"></div>
       </div>
     </aside>
+
+    <!-- Sidebar Resizer Handle (Left-Right Drag) -->
+    <div class="sidebar-resizer" id="sidebarResizer" title="Drag to resize sidebar (double-click to reset)"></div>
 
     <!-- Right Pane: Diff Viewer & Detailed Commit Inspector -->
     <section class="right-pane">
@@ -495,12 +510,15 @@
           <!-- Commit Inspector Workspace (2 Columns: files list on left, diff on right) -->
           <div class="commit-inspector-workspace">
             <!-- Left column: Changed Files in this commit -->
-            <div class="commit-files-sidebar">
+            <div class="commit-files-sidebar" id="commitFilesSidebar">
               <div class="commit-files-header">
                 <span class="fw-semibold" id="inspectorFilesCount">0 changed files</span>
               </div>
               <div class="commit-files-list" id="inspectorFilesList"></div>
             </div>
+
+            <!-- Inspector Files Sidebar Resizer Handle -->
+            <div class="sidebar-resizer inspector-resizer" id="inspectorResizer" title="Drag to resize files panel (double-click to reset)"></div>
 
             <!-- Right column: Unified Diff Viewer for selected file in this commit -->
             <div class="commit-diff-container">

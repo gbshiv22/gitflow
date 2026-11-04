@@ -17,6 +17,8 @@ class GitGui {
     this.dockPosition = localStorage.getItem('gitflow_drawer_dock') || 'bottom'; // 'bottom', 'right', 'fullscreen'
     this.drawerHeight = parseInt(localStorage.getItem('gitflow_drawer_height') || '320', 10);
     this.drawerWidth = parseInt(localStorage.getItem('gitflow_drawer_width') || '520', 10);
+    this.sidebarWidth = parseInt(localStorage.getItem('gitflow_sidebar_width') || '320', 10);
+    this.inspectorFilesWidth = parseInt(localStorage.getItem('gitflow_inspector_width') || '250', 10);
     this.previousDockBeforeFullscreen = this.dockPosition === 'fullscreen' ? 'bottom' : this.dockPosition;
     this.pendingSwitchTarget = null;
     this.currentBranchStashRef = null;
@@ -49,7 +51,7 @@ class GitGui {
     this.lastStatusSignature = '';
 
     // History & Commit Inspector state
-    this.activeSidebarTab = 'changes';
+    this.activeSidebarTab = localStorage.getItem('gitflow_active_sidebar_tab') || 'changes';
     this.historyCommits = [];
     this.selectedCommit = null;
     this.selectedCommitDetails = null;
@@ -57,10 +59,19 @@ class GitGui {
     this.historySearchQuery = '';
 
     this.initElements();
+    if (this.dom.leftPane) {
+      this.dom.leftPane.style.width = `${this.sidebarWidth}px`;
+    }
+    document.documentElement.style.setProperty('--sidebar-width', `${this.sidebarWidth}px`);
+    if (this.dom.commitFilesSidebar) {
+      this.dom.commitFilesSidebar.style.width = `${this.inspectorFilesWidth}px`;
+    }
+    document.documentElement.style.setProperty('--inspector-files-width', `${this.inspectorFilesWidth}px`);
     this.bindEvents();
     this.initTheme();
     this.setupResizer();
     this.applyDockLayout();
+    this.switchSidebarMode(this.activeSidebarTab);
     this.loadInitialRepo();
     this.setupAutoRefresh();
     this.startHeartbeat();
@@ -238,6 +249,10 @@ class GitGui {
       btnCloseDrawer: document.getElementById('btnCloseDrawer'),
       resizerTop: document.getElementById('resizerTop'),
       resizerLeft: document.getElementById('resizerLeft'),
+      leftPane: document.getElementById('leftPane'),
+      sidebarResizer: document.getElementById('sidebarResizer'),
+      commitFilesSidebar: document.getElementById('commitFilesSidebar'),
+      inspectorResizer: document.getElementById('inspectorResizer'),
 
       // Topbar Quick Actions, Settings & Profile
       btnOpenVSCode: document.getElementById('btnOpenVSCode'),
@@ -1016,63 +1031,159 @@ class GitGui {
   setupResizer() {
     let isDraggingHeight = false;
     let isDraggingWidth = false;
+    let isDraggingSidebar = false;
+    let isDraggingInspector = false;
 
-    // Height Resizer (Bottom dock)
+    // 1. Sidebar Resizer (Left Sidebar width dragging)
+    if (this.dom.sidebarResizer) {
+      this.dom.sidebarResizer.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isDraggingSidebar = true;
+        this.dom.sidebarResizer.classList.add('dragging');
+        document.body.classList.add('resizing-col');
+        e.preventDefault();
+      });
+
+      this.dom.sidebarResizer.addEventListener('dblclick', () => {
+        this.sidebarWidth = 320;
+        document.documentElement.style.setProperty('--sidebar-width', '320px');
+        if (this.dom.leftPane) {
+          this.dom.leftPane.style.width = '320px';
+        }
+        localStorage.setItem('gitflow_sidebar_width', '320');
+      });
+    }
+
+    // 2. Inspector Files Sidebar Resizer (Commit files list width dragging)
+    if (this.dom.inspectorResizer) {
+      this.dom.inspectorResizer.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isDraggingInspector = true;
+        this.dom.inspectorResizer.classList.add('dragging');
+        document.body.classList.add('resizing-col');
+        e.preventDefault();
+      });
+
+      this.dom.inspectorResizer.addEventListener('dblclick', () => {
+        this.inspectorFilesWidth = 250;
+        document.documentElement.style.setProperty('--inspector-files-width', '250px');
+        if (this.dom.commitFilesSidebar) {
+          this.dom.commitFilesSidebar.style.width = '250px';
+        }
+        localStorage.setItem('gitflow_inspector_width', '250');
+      });
+    }
+
+    // 3. Height Resizer (Bottom dock)
     this.dom.resizerTop.addEventListener('mousedown', (e) => {
       if (this.dockPosition !== 'bottom') return;
       isDraggingHeight = true;
       this.dom.resizerTop.classList.add('dragging');
-      document.body.style.cursor = 'ns-resize';
-      document.body.style.userSelect = 'none';
+      document.body.classList.add('resizing-row');
       e.preventDefault();
     });
 
-    // Width Resizer (Right dock)
+    // 4. Width Resizer (Right dock)
     this.dom.resizerLeft.addEventListener('mousedown', (e) => {
       if (this.dockPosition !== 'right') return;
       isDraggingWidth = true;
       this.dom.resizerLeft.classList.add('dragging');
-      document.body.style.cursor = 'ew-resize';
-      document.body.style.userSelect = 'none';
+      document.body.classList.add('resizing-col');
       e.preventDefault();
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (isDraggingHeight) {
+      if (isDraggingSidebar) {
+        if (e.buttons === 0) {
+          stopAllDragging();
+          return;
+        }
+        const workspaceRect = this.dom.workspace.getBoundingClientRect();
+        let newW = e.clientX - workspaceRect.left;
+        const minW = 200;
+        const maxW = Math.max(minW, Math.min(800, this.dom.workspace.clientWidth - 200));
+        newW = Math.max(minW, Math.min(maxW, newW));
+        this.sidebarWidth = newW;
+        document.documentElement.style.setProperty('--sidebar-width', `${newW}px`);
+        if (this.dom.leftPane) {
+          this.dom.leftPane.style.width = `${newW}px`;
+        }
+      } else if (isDraggingInspector) {
+        if (e.buttons === 0) {
+          stopAllDragging();
+          return;
+        }
+        const inspectorWorkspace = document.querySelector('.commit-inspector-workspace');
+        if (inspectorWorkspace) {
+          const rect = inspectorWorkspace.getBoundingClientRect();
+          let newW = e.clientX - rect.left;
+          const minW = 150;
+          const maxW = Math.max(minW, Math.min(650, inspectorWorkspace.clientWidth - 150));
+          newW = Math.max(minW, Math.min(maxW, newW));
+          this.inspectorFilesWidth = newW;
+          document.documentElement.style.setProperty('--inspector-files-width', `${newW}px`);
+          if (this.dom.commitFilesSidebar) {
+            this.dom.commitFilesSidebar.style.width = `${newW}px`;
+          }
+        }
+      } else if (isDraggingHeight) {
+        if (e.buttons === 0) {
+          stopAllDragging();
+          return;
+        }
         const newH = Math.max(150, Math.min(window.innerHeight - 80, window.innerHeight - e.clientY));
         this.drawerHeight = newH;
         document.documentElement.style.setProperty('--drawer-height', `${newH}px`);
+        if (this.dom.slideupDrawer) {
+          this.dom.slideupDrawer.style.height = `${newH}px`;
+        }
         if (window.realTerminal) {
           window.realTerminal.fit();
         }
       } else if (isDraggingWidth) {
+        if (e.buttons === 0) {
+          stopAllDragging();
+          return;
+        }
         const newW = Math.max(300, Math.min(window.innerWidth - 120, window.innerWidth - e.clientX));
         this.drawerWidth = newW;
         document.documentElement.style.setProperty('--drawer-width', `${newW}px`);
+        if (this.dom.slideupDrawer) {
+          this.dom.slideupDrawer.style.width = `${newW}px`;
+        }
         if (window.realTerminal) {
           window.realTerminal.fit();
         }
       }
     });
 
-    window.addEventListener('mouseup', () => {
+    const stopAllDragging = () => {
+      if (isDraggingSidebar) {
+        isDraggingSidebar = false;
+        if (this.dom.sidebarResizer) this.dom.sidebarResizer.classList.remove('dragging');
+        localStorage.setItem('gitflow_sidebar_width', this.sidebarWidth);
+      }
+      if (isDraggingInspector) {
+        isDraggingInspector = false;
+        if (this.dom.inspectorResizer) this.dom.inspectorResizer.classList.remove('dragging');
+        localStorage.setItem('gitflow_inspector_width', this.inspectorFilesWidth);
+      }
       if (isDraggingHeight) {
         isDraggingHeight = false;
         this.dom.resizerTop.classList.remove('dragging');
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
         localStorage.setItem('gitflow_drawer_height', this.drawerHeight);
         if (window.realTerminal) window.realTerminal.fit();
       }
       if (isDraggingWidth) {
         isDraggingWidth = false;
         this.dom.resizerLeft.classList.remove('dragging');
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
         localStorage.setItem('gitflow_drawer_width', this.drawerWidth);
         if (window.realTerminal) window.realTerminal.fit();
       }
-    });
+      document.body.classList.remove('resizing-col', 'resizing-row');
+    };
+
+    window.addEventListener('mouseup', stopAllDragging);
   }
 
   applyDockLayout() {
@@ -2212,6 +2323,7 @@ class GitGui {
 
   switchSidebarMode(mode) {
     this.activeSidebarTab = mode;
+    localStorage.setItem('gitflow_active_sidebar_tab', mode);
     if (mode === 'changes') {
       if (this.dom.tabModeChanges) this.dom.tabModeChanges.classList.add('active');
       if (this.dom.tabModeHistory) this.dom.tabModeHistory.classList.remove('active');
@@ -2220,12 +2332,12 @@ class GitGui {
         this.dom.changesViewContainer.style.setProperty('flex-direction', 'column', 'important');
       }
       if (this.dom.historyViewContainer) {
-        this.dom.historyViewContainer.style.display = 'none';
+        this.dom.historyViewContainer.style.setProperty('display', 'none', 'important');
       }
 
-      if (this.dom.diffViewport) this.dom.diffViewport.style.display = 'block';
-      if (this.dom.commitInspector) this.dom.commitInspector.style.display = 'none';
-      if (this.dom.historyViewport) this.dom.historyViewport.style.display = 'none';
+      if (this.dom.diffViewport) this.dom.diffViewport.style.setProperty('display', 'block', 'important');
+      if (this.dom.commitInspector) this.dom.commitInspector.style.setProperty('display', 'none', 'important');
+      if (this.dom.historyViewport) this.dom.historyViewport.style.setProperty('display', 'none', 'important');
 
       if (this.dom.tabBtnDiff) this.dom.tabBtnDiff.classList.add('active');
       if (this.dom.tabBtnHistory) this.dom.tabBtnHistory.classList.remove('active');
@@ -2233,19 +2345,19 @@ class GitGui {
       if (this.dom.tabModeChanges) this.dom.tabModeChanges.classList.remove('active');
       if (this.dom.tabModeHistory) this.dom.tabModeHistory.classList.add('active');
       if (this.dom.changesViewContainer) {
-        this.dom.changesViewContainer.style.display = 'none';
+        this.dom.changesViewContainer.style.setProperty('display', 'none', 'important');
       }
       if (this.dom.historyViewContainer) {
         this.dom.historyViewContainer.style.setProperty('display', 'flex', 'important');
         this.dom.historyViewContainer.style.setProperty('flex-direction', 'column', 'important');
       }
 
-      if (this.dom.diffViewport) this.dom.diffViewport.style.display = 'none';
+      if (this.dom.diffViewport) this.dom.diffViewport.style.setProperty('display', 'none', 'important');
       if (this.dom.commitInspector) {
         this.dom.commitInspector.style.setProperty('display', 'flex', 'important');
         this.dom.commitInspector.style.setProperty('flex-direction', 'column', 'important');
       }
-      if (this.dom.historyViewport) this.dom.historyViewport.style.display = 'none';
+      if (this.dom.historyViewport) this.dom.historyViewport.style.setProperty('display', 'none', 'important');
 
       if (this.dom.tabBtnDiff) this.dom.tabBtnDiff.classList.remove('active');
       if (this.dom.tabBtnHistory) this.dom.tabBtnHistory.classList.add('active');

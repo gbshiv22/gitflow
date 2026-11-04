@@ -883,8 +883,8 @@ if ($uri === '/api/history' && $method === 'GET') {
         $unpushedHashes = array_filter(array_map('trim', explode("\n", $unpushedRes['output'])));
     }
 
-    // Format: Hash%x1fShortHash%x1fAuthor%x1fEmail%x1fDateIso%x1fDateRelative%x1fSubject%x1fBody%x1e
-    $format = '%H%x1f%h%x1f%an%x1f%ae%x1f%ad%x1f%cr%x1f%s%x1f%b%x1e';
+    // Format: Hash%x1fShortHash%x1fParents%x1fDecorations%x1fAuthor%x1fEmail%x1fDateIso%x1fDateRelative%x1fSubject%x1fBody%x1e
+    $format = '%H%x1f%h%x1f%p%x1f%d%x1f%an%x1f%ae%x1f%ad%x1f%cr%x1f%s%x1f%b%x1e';
     $cmd = "git log -n {$limit} --date=iso --pretty=format:\"{$format}\"";
     $result = runCommand($cmd, $repoPath);
 
@@ -895,9 +895,42 @@ if ($uri === '/api/history' && $method === 'GET') {
             $record = trim($record);
             if (empty($record)) continue;
             $parts = explode("\x1f", $record);
-            if (count($parts) >= 8) {
+            if (count($parts) >= 10) {
                 $hash = trim($parts[0]);
-                $body = trim($parts[7]);
+                $shortHash = trim($parts[1]);
+                $rawParents = trim($parts[2]);
+                $rawRefs = trim($parts[3]);
+                $body = trim($parts[9]);
+
+                $parents = array_values(array_filter(explode(' ', $rawParents)));
+
+                // Parse refs / branch tags from %d (e.g. " (HEAD -> main, origin/main)")
+                $refs = [];
+                $cleanRefs = trim($rawRefs, " ()\r\n\t");
+                if (!empty($cleanRefs)) {
+                    $refItems = explode(',', $cleanRefs);
+                    foreach ($refItems as $r) {
+                        $r = trim($r);
+                        if (empty($r)) continue;
+                        $isHead = false;
+                        if (strpos($r, 'HEAD -> ') === 0) {
+                            $isHead = true;
+                            $r = substr($r, 8);
+                        }
+                        $type = 'branch';
+                        if (strpos($r, 'tag: ') === 0) {
+                            $type = 'tag';
+                            $r = substr($r, 5);
+                        } elseif (strpos($r, 'origin/') === 0 || strpos($r, 'upstream/') === 0) {
+                            $type = 'remote';
+                        }
+                        $refs[] = [
+                            'name' => $r,
+                            'type' => $type,
+                            'is_head' => $isHead
+                        ];
+                    }
+                }
 
                 // Parse co-authors from Co-authored-by: trailers
                 $coAuthors = [];
@@ -912,12 +945,14 @@ if ($uri === '/api/history' && $method === 'GET') {
 
                 $commits[] = [
                     'hash' => $hash,
-                    'short_hash' => trim($parts[1]),
-                    'author' => trim($parts[2]),
-                    'email' => trim($parts[3]),
-                    'date_iso' => trim($parts[4]),
-                    'date_rel' => trim($parts[5]),
-                    'summary' => trim($parts[6]),
+                    'short_hash' => $shortHash,
+                    'parents' => $parents,
+                    'refs' => $refs,
+                    'author' => trim($parts[4]),
+                    'email' => trim($parts[5]),
+                    'date_iso' => trim($parts[6]),
+                    'date_rel' => trim($parts[7]),
+                    'summary' => trim($parts[8]),
                     'body' => $body,
                     'co_authors' => array_values(array_unique($coAuthors)),
                     'is_unpushed' => in_array($hash, $unpushedHashes, true)
