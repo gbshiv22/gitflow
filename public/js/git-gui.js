@@ -24,6 +24,15 @@ class GitGui {
     this.setupResizer();
     this.applyDockLayout();
     this.loadInitialRepo();
+    this.startHeartbeat();
+  }
+
+  startHeartbeat() {
+    const ping = () => {
+      fetch('/api/heartbeat').catch(() => {});
+    };
+    ping();
+    setInterval(ping, 2000);
   }
 
   initElements() {

@@ -4,6 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -124,16 +126,14 @@ namespace GitFlowDesktop
                 }
 
                 // 7. Launch Microsoft Edge in native standalone App Mode
-                // Using an isolated --user-data-dir ensures that Edge stays running as an independent process
-                // rather than immediately exiting/handing off to an existing background Edge browser instance!
-                string edgeUserDataDir = Path.Combine(appDir, "EdgeProfile");
-                if (!Directory.Exists(edgeUserDataDir))
-                {
-                    Directory.CreateDirectory(edgeUserDataDir);
-                }
-
                 string appUrl = string.Format("http://{0}:{1}", Host, Port);
-                string edgeArgs = string.Format("--app=\"{0}\" --window-size=1280,820 --user-data-dir=\"{1}\" --no-first-run --no-default-browser-check", appUrl, edgeUserDataDir);
+                string edgeArgs = string.Format("--app=\"{0}\" --window-size=1280,820", appUrl);
+
+                string hbFile = Path.Combine(Path.GetTempPath(), "gitflow_hb.tmp");
+                if (File.Exists(hbFile))
+                {
+                    try { File.Delete(hbFile); } catch { }
+                }
 
                 ProcessStartInfo edgePsi = new ProcessStartInfo
                 {
@@ -142,14 +142,13 @@ namespace GitFlowDesktop
                     UseShellExecute = false
                 };
 
-                using (Process edgeProcess = Process.Start(edgePsi))
-                {
-                    if (edgeProcess != null)
-                    {
-                        // Wait until the Edge application window is closed by the user
-                        edgeProcess.WaitForExit();
-                    }
-                }
+                Process.Start(edgePsi);
+
+                // 8. Robust Lifetime Monitoring:
+                // Edge delegates to the system browser and its starter process exits immediately.
+                // We monitor the actual top-level GitFlow Desktop window and browser heartbeat,
+                // keeping the PHP backend running continuously until the window is truly closed!
+                WaitForAppExit(hbFile);
             }
             catch (Exception ex)
             {
@@ -163,6 +162,97 @@ namespace GitFlowDesktop
             finally
             {
                 TerminateBackend();
+            }
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc enumProc, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+        private static IntPtr FindGitFlowWindow()
+        {
+            IntPtr found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+            {
+                if (IsWindowVisible(hWnd))
+                {
+                    StringBuilder sb = new StringBuilder(256);
+                    GetWindowText(hWnd, sb, 256);
+                    string title = sb.ToString();
+                    if (!string.IsNullOrEmpty(title) &&
+                        (title.IndexOf("GitFlow Desktop", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         title.IndexOf("127.0.0.1:8089", StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        found = hWnd;
+                        return false;
+                    }
+                }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        private static void WaitForAppExit(string heartbeatFile)
+        {
+            // Initial grace period: wait up to 15 seconds for the window to appear or the first heartbeat
+            IntPtr appWindow = IntPtr.Zero;
+            int startupWaited = 0;
+            while (startupWaited < 15000)
+            {
+                Thread.Sleep(300);
+                startupWaited += 300;
+
+                appWindow = FindGitFlowWindow();
+                if (appWindow != IntPtr.Zero || File.Exists(heartbeatFile))
+                {
+                    break;
+                }
+            }
+
+            // Main monitoring loop
+            while (true)
+            {
+                Thread.Sleep(1000);
+
+                if (appWindow != IntPtr.Zero)
+                {
+                    if (!IsWindow(appWindow))
+                    {
+                        // Window was closed by user
+                        break;
+                    }
+                }
+                else
+                {
+                    appWindow = FindGitFlowWindow();
+                }
+
+                // If heartbeat file exists, check freshness (fail-safe for when window title is altered)
+                if (File.Exists(heartbeatFile))
+                {
+                    try
+                    {
+                        TimeSpan age = DateTime.UtcNow - File.GetLastWriteTimeUtc(heartbeatFile);
+                        if (age.TotalSeconds > 7)
+                        {
+                            // Heartbeat stopped: app window closed
+                            break;
+                        }
+                    }
+                    catch { }
+                }
             }
         }
 

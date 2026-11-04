@@ -779,6 +779,13 @@ if ($uri === '/api/open-external' && $method === 'POST') {
     jsonResponse(['success' => true]);
 }
 
+// GET /api/heartbeat (keeps launcher alive while UI is open)
+if ($uri === '/api/heartbeat') {
+    $hbFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gitflow_hb.tmp';
+    @touch($hbFile);
+    jsonResponse(['ok' => true]);
+}
+
 // Fallback 404
 jsonResponse(['error' => 'Endpoint not found.'], 404);
 
