@@ -173,6 +173,23 @@
         <div class="p-3 text-muted text-center" id="emptyStateFiles">No local changes detected.</div>
       </div>
 
+      <!-- Stashed Changes Notice (GitHub Desktop experience) -->
+      <div id="stashNoticeContainer" class="stash-notice-container" style="display: none;">
+        <div class="stash-notice-content">
+          <div class="stash-notice-title">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M2.5 1.75a.25.25 0 0 1 .25-.25h10.5a.25.25 0 0 1 .25.25v2a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25v-2zM1 3.75C1 2.784 1.784 2 2.75 2h10.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 13.25 8H2.75A1.75 1.75 0 0 1 1 6.25v-2.5zm1.5 5.5a.25.25 0 0 1 .25-.25h10.5a.25.25 0 0 1 .25.25v2a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25v-2zM1 11.25c0-.966.784-1.75 1.75-1.75h10.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25v-2.5z"/>
+            </svg>
+            <span>Stashed Changes</span>
+          </div>
+          <div class="stash-notice-subtitle" id="stashNoticeText">1 stash on this branch</div>
+        </div>
+        <div class="stash-notice-actions">
+          <button class="btn btn-sm btn-outline-primary py-0 px-2" id="btnRestoreStash" style="font-size: 11px;">Restore</button>
+          <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnDiscardStash" style="font-size: 11px;">Discard</button>
+        </div>
+      </div>
+
       <!-- Commit Form Box -->
       <div class="commit-box">
         <input type="text" id="commitSummaryInput" class="commit-input" placeholder="Summary (required)" maxlength="120">
@@ -251,6 +268,60 @@
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnSubmitNewBranch">Create branch</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Switch Branch Options Modal (GitHub Desktop Experience) -->
+  <div class="modal-backdrop-custom" id="switchBranchModalBackdrop">
+    <div class="switch-branch-dialog">
+      <div class="switch-branch-header">
+        <span class="switch-branch-title">Switch branch</span>
+        <button type="button" class="topbar-btn" id="btnCloseSwitchBranchModal" style="padding: 2px 7px;">✕</button>
+      </div>
+      <div class="switch-branch-body">
+        <p class="switch-branch-subtitle">You have changes on this branch. What would you like to do with them?</p>
+        
+        <div class="branch-option-card active" id="cardLeaveChanges">
+          <div class="d-flex align-items-center gap-2">
+            <input class="form-check-input mt-0" type="radio" name="switchBranchOption" id="optLeaveChanges" value="leave" checked>
+            <label class="form-check-label text-light fw-semibold" for="optLeaveChanges" style="cursor: pointer;">
+              Leave my changes on <span id="switchModalCurrentBranch" class="text-white">main</span>
+            </label>
+          </div>
+          <div class="option-desc">Your in-progress work will be stashed on this branch for you to return to later</div>
+        </div>
+
+        <div class="branch-option-card" id="cardBringChanges">
+          <div class="d-flex align-items-center gap-2">
+            <input class="form-check-input mt-0" type="radio" name="switchBranchOption" id="optBringChanges" value="bring">
+            <label class="form-check-label text-light fw-semibold" for="optBringChanges" style="cursor: pointer;">
+              Bring my changes to <span id="switchModalTargetBranch" class="text-white">target</span>
+            </label>
+          </div>
+          <div class="option-desc">Your in-progress work will follow you to the new branch</div>
+        </div>
+      </div>
+      <div class="switch-branch-footer">
+        <button type="button" class="btn btn-primary btn-sm px-3" id="btnConfirmSwitchBranch">Switch branch</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnCancelSwitchBranch">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable Custom Alert & Confirm Modal (Replaces native browser alert) -->
+  <div class="modal-backdrop-custom" id="customAlertModalBackdrop">
+    <div class="custom-alert-dialog">
+      <div class="custom-alert-header">
+        <span class="custom-alert-title" id="customAlertTitle">GitFlow Desktop</span>
+        <button type="button" class="topbar-btn" id="btnCloseCustomAlert" style="padding: 2px 7px;">✕</button>
+      </div>
+      <div class="custom-alert-body">
+        <div id="customAlertMessage" class="custom-alert-message"></div>
+      </div>
+      <div class="custom-alert-footer">
+        <button type="button" class="btn btn-primary btn-sm px-3" id="btnCustomAlertOk">OK</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnCustomAlertCancel" style="display: none;">Cancel</button>
       </div>
     </div>
   </div>

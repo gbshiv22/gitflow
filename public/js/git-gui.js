@@ -18,6 +18,8 @@ class GitGui {
     this.drawerHeight = parseInt(localStorage.getItem('gitflow_drawer_height') || '320', 10);
     this.drawerWidth = parseInt(localStorage.getItem('gitflow_drawer_width') || '520', 10);
     this.previousDockBeforeFullscreen = this.dockPosition === 'fullscreen' ? 'bottom' : this.dockPosition;
+    this.pendingSwitchTarget = null;
+    this.currentBranchStashRef = null;
 
     this.initElements();
     this.bindEvents();
@@ -135,8 +137,93 @@ class GitGui {
       btnSaveRemoteUrl: document.getElementById('btnSaveRemoteUrl'),
       remoteFeedback: document.getElementById('remoteFeedback'),
       dockPosBottom: document.getElementById('dockPosBottom'),
-      dockPosRight: document.getElementById('dockPosRight')
+      dockPosRight: document.getElementById('dockPosRight'),
+
+      // Switch Branch Modal (GitHub Desktop experience)
+      switchBranchModalBackdrop: document.getElementById('switchBranchModalBackdrop'),
+      btnCloseSwitchBranchModal: document.getElementById('btnCloseSwitchBranchModal'),
+      switchModalCurrentBranch: document.getElementById('switchModalCurrentBranch'),
+      switchModalTargetBranch: document.getElementById('switchModalTargetBranch'),
+      cardLeaveChanges: document.getElementById('cardLeaveChanges'),
+      cardBringChanges: document.getElementById('cardBringChanges'),
+      optLeaveChanges: document.getElementById('optLeaveChanges'),
+      optBringChanges: document.getElementById('optBringChanges'),
+      btnConfirmSwitchBranch: document.getElementById('btnConfirmSwitchBranch'),
+      btnCancelSwitchBranch: document.getElementById('btnCancelSwitchBranch'),
+
+      // Reusable Custom Alert / Confirm Dialog
+      customAlertModalBackdrop: document.getElementById('customAlertModalBackdrop'),
+      customAlertTitle: document.getElementById('customAlertTitle'),
+      customAlertMessage: document.getElementById('customAlertMessage'),
+      btnCloseCustomAlert: document.getElementById('btnCloseCustomAlert'),
+      btnCustomAlertOk: document.getElementById('btnCustomAlertOk'),
+      btnCustomAlertCancel: document.getElementById('btnCustomAlertCancel'),
+
+      // Stash Notice
+      stashNoticeContainer: document.getElementById('stashNoticeContainer'),
+      stashNoticeText: document.getElementById('stashNoticeText'),
+      btnRestoreStash: document.getElementById('btnRestoreStash'),
+      btnDiscardStash: document.getElementById('btnDiscardStash')
     };
+  }
+
+  showAlert(message, title = 'GitFlow Desktop') {
+    return new Promise((resolve) => {
+      if (!this.dom.customAlertModalBackdrop) {
+        alert(`${title}:\n${message}`);
+        resolve(true);
+        return;
+      }
+      this.dom.customAlertTitle.textContent = title;
+      this.dom.customAlertMessage.textContent = message;
+      this.dom.btnCustomAlertCancel.style.display = 'none';
+      this.dom.btnCustomAlertOk.textContent = 'OK';
+      this.dom.customAlertModalBackdrop.classList.add('show');
+
+      const onOk = () => {
+        cleanup();
+        resolve(true);
+      };
+      const cleanup = () => {
+        this.dom.customAlertModalBackdrop.classList.remove('show');
+        this.dom.btnCustomAlertOk.removeEventListener('click', onOk);
+        this.dom.btnCloseCustomAlert.removeEventListener('click', onOk);
+      };
+
+      this.dom.btnCustomAlertOk.addEventListener('click', onOk, { once: true });
+      this.dom.btnCloseCustomAlert.addEventListener('click', onOk, { once: true });
+    });
+  }
+
+  showConfirm(message, title = 'Confirm Action') {
+    return new Promise((resolve) => {
+      if (!this.dom.customAlertModalBackdrop) {
+        resolve(confirm(`${title}:\n${message}`));
+        return;
+      }
+      this.dom.customAlertTitle.textContent = title;
+      this.dom.customAlertMessage.textContent = message;
+      this.dom.btnCustomAlertCancel.style.display = 'inline-block';
+      this.dom.btnCustomAlertOk.textContent = 'Confirm';
+      this.dom.customAlertModalBackdrop.classList.add('show');
+
+      const cleanup = () => {
+        this.dom.customAlertModalBackdrop.classList.remove('show');
+      };
+
+      const onOk = () => {
+        cleanup();
+        resolve(true);
+      };
+      const onCancel = () => {
+        cleanup();
+        resolve(false);
+      };
+
+      this.dom.btnCustomAlertOk.addEventListener('click', onOk, { once: true });
+      this.dom.btnCustomAlertCancel.addEventListener('click', onCancel, { once: true });
+      this.dom.btnCloseCustomAlert.addEventListener('click', onCancel, { once: true });
+    });
   }
 
   bindEvents() {
@@ -182,6 +269,12 @@ class GitGui {
       if (e.key === 'Escape') {
         if (this.dom.settingsModalBackdrop.classList.contains('show')) {
           this.closeSettingsModal();
+        }
+        if (this.dom.switchBranchModalBackdrop && this.dom.switchBranchModalBackdrop.classList.contains('show')) {
+          this.closeSwitchBranchModal();
+        }
+        if (this.dom.customAlertModalBackdrop && this.dom.customAlertModalBackdrop.classList.contains('show')) {
+          this.dom.customAlertModalBackdrop.classList.remove('show');
         }
         document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
       }
@@ -308,6 +401,53 @@ class GitGui {
         this.createNewBranch(branchName.trim());
       }
     });
+
+    // Switch Branch Modal Card Toggles & Actions
+    if (this.dom.cardLeaveChanges) {
+      this.dom.cardLeaveChanges.addEventListener('click', () => {
+        this.dom.optLeaveChanges.checked = true;
+        this.dom.cardLeaveChanges.classList.add('active');
+        this.dom.cardBringChanges.classList.remove('active');
+      });
+    }
+    if (this.dom.cardBringChanges) {
+      this.dom.cardBringChanges.addEventListener('click', () => {
+        this.dom.optBringChanges.checked = true;
+        this.dom.cardBringChanges.classList.add('active');
+        this.dom.cardLeaveChanges.classList.remove('active');
+      });
+    }
+    if (this.dom.btnCloseSwitchBranchModal) {
+      this.dom.btnCloseSwitchBranchModal.addEventListener('click', () => this.closeSwitchBranchModal());
+    }
+    if (this.dom.btnCancelSwitchBranch) {
+      this.dom.btnCancelSwitchBranch.addEventListener('click', () => this.closeSwitchBranchModal());
+    }
+    if (this.dom.switchBranchModalBackdrop) {
+      this.dom.switchBranchModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === this.dom.switchBranchModalBackdrop) {
+          this.closeSwitchBranchModal();
+        }
+      });
+    }
+    if (this.dom.btnConfirmSwitchBranch) {
+      this.dom.btnConfirmSwitchBranch.addEventListener('click', async () => {
+        const target = this.pendingSwitchTarget;
+        const strategy = this.dom.optLeaveChanges && this.dom.optLeaveChanges.checked ? 'leave' : 'bring';
+        this.closeSwitchBranchModal();
+        if (target) {
+          await this.executeSwitchBranch(target, strategy);
+        }
+      });
+    }
+
+    // Stashed Changes Actions
+    if (this.dom.btnRestoreStash) {
+      this.dom.btnRestoreStash.addEventListener('click', () => this.restoreStash());
+    }
+    if (this.dom.btnDiscardStash) {
+      this.dom.btnDiscardStash.addEventListener('click', () => this.discardStash());
+    }
 
     // Slide-up drawer toggles
     this.dom.btnToggleTerminal.addEventListener('click', () => this.toggleDrawer('terminal'));
@@ -499,11 +639,11 @@ class GitGui {
         await this.loadBranches();
         await this.loadUserProfile();
       } else {
-        alert(data.error || 'The specified folder is not a valid Git repository.');
+        await this.showAlert(data.error || 'The specified folder is not a valid Git repository.', 'Repository Error');
         this.dom.currentRepoName.textContent = prevRepoName;
       }
     } catch (err) {
-      alert('Error switching repository: ' + err.message);
+      await this.showAlert(err.message, 'Error Switching Repository');
       this.dom.currentRepoName.textContent = prevRepoName;
     } finally {
       this.isSwitchingRepo = false;
@@ -562,6 +702,8 @@ class GitGui {
           this.clearDiff();
         }
       }
+
+      await this.loadStashes();
     } catch (err) {
       console.error('Failed to refresh status:', err);
     }
@@ -644,7 +786,7 @@ class GitGui {
       });
       await this.refreshStatus();
     } catch (err) {
-      alert('Failed to stage file: ' + err.message);
+      this.showAlert('Failed to stage file: ' + err.message, 'Staging Error');
     }
   }
 
@@ -661,7 +803,7 @@ class GitGui {
       });
       await this.refreshStatus();
     } catch (err) {
-      alert('Failed to stage all files: ' + err.message);
+      this.showAlert('Failed to stage all files: ' + err.message, 'Staging Error');
     }
   }
 
@@ -772,10 +914,10 @@ class GitGui {
           this.loadHistory();
         }
       } else {
-        alert('Commit failed:\n' + data.output);
+        await this.showAlert(data.output || 'Unknown error occurred.', 'Commit Failed');
       }
     } catch (err) {
-      alert('Commit request error: ' + err.message);
+      await this.showAlert(err.message, 'Commit Request Error');
     } finally {
       this.dom.btnCommit.textContent = `Commit to ${this.currentBranch}`;
       this.validateCommitButton();
@@ -813,12 +955,12 @@ class GitGui {
       btn.innerHTML = originalHtml;
 
       if (data.exit_code !== 0) {
-        alert(`${action} output:\n` + (data.output || 'No output'));
+        await this.showAlert(data.output || 'No output received from Git.', `${action.toUpperCase()} Output`);
       }
       await this.refreshStatus();
     } catch (err) {
       btn.innerHTML = originalHtml;
-      alert(`Sync ${action} failed: ` + err.message);
+      await this.showAlert(err.message, `Sync ${action} Failed`);
     } finally {
       this.isSyncing = false;
       this.setGlobalBusy(false);
@@ -859,12 +1001,45 @@ class GitGui {
     }
   }
 
+  closeSwitchBranchModal() {
+    this.pendingSwitchTarget = null;
+    if (this.dom.switchBranchModalBackdrop) {
+      this.dom.switchBranchModalBackdrop.classList.remove('show');
+    }
+  }
+
   async switchBranch(branchName) {
     if (this.currentBranch === branchName || this.isSwitchingBranch) return;
-    this.isSwitchingBranch = true;
 
     // Immediately close dropdown
     document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+
+    // Check if working tree has in-progress changes (GitHub Desktop UX)
+    if (this.files && this.files.length > 0) {
+      this.pendingSwitchTarget = branchName;
+      if (this.dom.switchModalCurrentBranch) {
+        this.dom.switchModalCurrentBranch.textContent = this.currentBranch;
+      }
+      if (this.dom.switchModalTargetBranch) {
+        this.dom.switchModalTargetBranch.textContent = branchName;
+      }
+      if (this.dom.optLeaveChanges) this.dom.optLeaveChanges.checked = true;
+      if (this.dom.cardLeaveChanges) this.dom.cardLeaveChanges.classList.add('active');
+      if (this.dom.cardBringChanges) this.dom.cardBringChanges.classList.remove('active');
+
+      if (this.dom.switchBranchModalBackdrop) {
+        this.dom.switchBranchModalBackdrop.classList.add('show');
+        return;
+      }
+    }
+
+    // Otherwise clean working tree, switch directly
+    await this.executeSwitchBranch(branchName, 'direct');
+  }
+
+  async executeSwitchBranch(branchName, strategy = 'direct') {
+    if (this.isSwitchingBranch) return;
+    this.isSwitchingBranch = true;
     this.setGlobalBusy(true);
 
     const prevBranchText = this.dom.currentBranchName.textContent;
@@ -877,7 +1052,9 @@ class GitGui {
         body: JSON.stringify({
           path: this.currentRepo,
           branch: branchName,
-          create: false
+          create: false,
+          strategy: strategy,
+          current_branch: this.currentBranch
         })
       });
 
@@ -890,18 +1067,117 @@ class GitGui {
         throw new Error(clean || 'Server returned invalid response');
       }
 
+      // If direct switch failed due to local changes conflict, open GitHub Desktop choice modal
+      if (data.has_uncommitted_conflict && strategy === 'direct') {
+        this.dom.currentBranchName.textContent = prevBranchText;
+        this.pendingSwitchTarget = branchName;
+        if (this.dom.switchModalCurrentBranch) {
+          this.dom.switchModalCurrentBranch.textContent = this.currentBranch;
+        }
+        if (this.dom.switchModalTargetBranch) {
+          this.dom.switchModalTargetBranch.textContent = branchName;
+        }
+        if (this.dom.optLeaveChanges) this.dom.optLeaveChanges.checked = true;
+        if (this.dom.cardLeaveChanges) this.dom.cardLeaveChanges.classList.add('active');
+        if (this.dom.cardBringChanges) this.dom.cardBringChanges.classList.remove('active');
+        if (this.dom.switchBranchModalBackdrop) {
+          this.dom.switchBranchModalBackdrop.classList.add('show');
+        }
+        return;
+      }
+
       if (data.exit_code === 0) {
         await this.refreshStatus();
         await this.loadBranches();
+        if (data.conflicts) {
+          await this.showAlert(data.output, 'Merge Conflicts Encountered');
+        }
       } else {
-        alert('Could not switch branch:\n' + (data.output || data.error || 'Unknown error'));
+        await this.showAlert(data.output || data.error || 'Unknown error occurred while switching branches.', 'Could Not Switch Branch');
         this.dom.currentBranchName.textContent = prevBranchText;
       }
     } catch (err) {
-      alert('Error switching branch: ' + err.message);
+      await this.showAlert(err.message, 'Error Switching Branch');
       this.dom.currentBranchName.textContent = prevBranchText;
     } finally {
       this.isSwitchingBranch = false;
+      this.setGlobalBusy(false);
+    }
+  }
+
+  async loadStashes() {
+    if (!this.currentRepo || !this.dom.stashNoticeContainer) return;
+    try {
+      const res = await fetch(`/api/stash?path=${encodeURIComponent(this.currentRepo)}&branch=${encodeURIComponent(this.currentBranch)}`);
+      const data = await res.json();
+      if (data.branch_stash) {
+        this.currentBranchStashRef = data.branch_stash.ref;
+        if (this.dom.stashNoticeText) {
+          this.dom.stashNoticeText.textContent = `${data.branch_stash.message || 'Stashed changes on ' + this.currentBranch}`;
+        }
+        this.dom.stashNoticeContainer.style.display = 'flex';
+      } else {
+        this.currentBranchStashRef = null;
+        this.dom.stashNoticeContainer.style.display = 'none';
+      }
+    } catch (err) {
+      console.error('Failed to load stashes:', err);
+    }
+  }
+
+  async restoreStash() {
+    if (!this.currentRepo || !this.currentBranchStashRef) return;
+    this.setGlobalBusy(true);
+    try {
+      const res = await fetch('/api/stash/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: this.currentRepo,
+          ref: this.currentBranchStashRef
+        })
+      });
+      const data = await res.json();
+      if (data.exit_code === 0) {
+        await this.refreshStatus();
+      } else {
+        await this.showAlert(data.output || 'Unable to cleanly restore stash.', 'Restore Stash Conflict');
+        await this.refreshStatus();
+      }
+    } catch (err) {
+      await this.showAlert(err.message, 'Error Restoring Stash');
+    } finally {
+      this.setGlobalBusy(false);
+    }
+  }
+
+  async discardStash() {
+    if (!this.currentRepo || !this.currentBranchStashRef) return;
+    const confirmed = await this.showConfirm(
+      `Are you sure you want to permanently discard the stashed changes for "${this.currentBranch}"?`,
+      'Discard Stash'
+    );
+    if (!confirmed) return;
+
+    this.setGlobalBusy(true);
+    try {
+      const res = await fetch('/api/stash/discard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: this.currentRepo,
+          ref: this.currentBranchStashRef
+        })
+      });
+      const data = await res.json();
+      if (data.exit_code === 0) {
+        await this.loadStashes();
+      } else {
+        await this.showAlert(data.output || 'Failed to discard stash.', 'Error Discarding Stash');
+      }
+    } catch (err) {
+      await this.showAlert(err.message, 'Error Discarding Stash');
+    } finally {
       this.setGlobalBusy(false);
     }
   }
@@ -938,11 +1214,11 @@ class GitGui {
         await this.refreshStatus();
         await this.loadBranches();
       } else {
-        alert('Branch creation failed:\n' + (data.output || data.error || 'Unknown error'));
+        await this.showAlert(data.output || data.error || 'Unknown error', 'Branch Creation Failed');
         this.dom.currentBranchName.textContent = prevBranchText;
       }
     } catch (err) {
-      alert('Error creating branch: ' + err.message);
+      await this.showAlert(err.message, 'Error Creating Branch');
       this.dom.currentBranchName.textContent = prevBranchText;
     } finally {
       this.isSwitchingBranch = false;
@@ -1260,12 +1536,13 @@ class GitGui {
   }
 
   async handleSignOut() {
-    if (!confirm('Are you sure you want to sign out of GitHub?')) return;
+    const ok = await this.showConfirm('Are you sure you want to sign out of GitHub?', 'Sign Out of GitHub');
+    if (!ok) return;
     try {
       await fetch('/api/auth/signout', { method: 'POST' });
       await this.loadUserProfile();
     } catch (err) {
-      alert('Sign out error: ' + err.message);
+      await this.showAlert(err.message, 'Sign Out Error');
     }
   }
 
@@ -1310,12 +1587,12 @@ class GitGui {
         this.dom.remoteFeedback.style.display = 'inline-block';
         setTimeout(() => { if (this.dom.remoteFeedback) this.dom.remoteFeedback.style.display = 'none'; }, 3000);
       } else {
-        alert('Could not update remote:\n' + data.output);
+        await this.showAlert(data.output || 'Unable to update remote repository URL.', 'Remote URL Error');
       }
     } catch (err) {
       this.dom.btnSaveRemoteUrl.disabled = false;
       this.dom.btnSaveRemoteUrl.textContent = 'Update Remote URL';
-      alert('Error updating remote URL: ' + err.message);
+      await this.showAlert(err.message, 'Remote URL Error');
     }
   }
 

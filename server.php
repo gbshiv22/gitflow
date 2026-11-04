@@ -465,20 +465,175 @@ if ($uri === '/api/branch' && $method === 'POST') {
     $repoPath = trim($body['path'] ?? '');
     $branchName = trim($body['branch'] ?? '');
     $create = !empty($body['create']);
+    $strategy = strtolower(trim($body['strategy'] ?? 'direct')); // direct, leave, bring
+    $currentBranch = trim($body['current_branch'] ?? '');
 
     if (empty($repoPath) || empty($branchName)) {
         jsonResponse(['error' => 'Path and branch name are required.'], 400);
     }
 
     $safeBranch = escapeshellarg($branchName);
-    if ($create) {
-        $cmd = "git checkout -b {$safeBranch}";
-    } else {
-        $cmd = "git checkout {$safeBranch}";
+
+    // Strategy 1: Leave changes on current branch (Stash on current branch)
+    if ($strategy === 'leave') {
+        $branchTag = $currentBranch ? $currentBranch : 'branch';
+        $safeMsg = escapeshellarg("On {$branchTag}: GitFlow stash");
+        $stashRes = runCommand("git stash push -u -m {$safeMsg}", $repoPath);
+        if ($stashRes['exit_code'] !== 0) {
+            jsonResponse([
+                'exit_code' => $stashRes['exit_code'],
+                'output' => $stashRes['output'],
+                'error' => 'Failed to stash changes: ' . $stashRes['output']
+            ], 400);
+        }
+
+        $cmd = $create ? "git checkout -b {$safeBranch}" : "git checkout {$safeBranch}";
+        $checkoutRes = runCommand($cmd, $repoPath);
+        if ($checkoutRes['exit_code'] !== 0) {
+            // Rollback: restore stash on current branch so work is not lost
+            runCommand("git stash pop", $repoPath);
+            jsonResponse([
+                'exit_code' => $checkoutRes['exit_code'],
+                'output' => $checkoutRes['output'],
+                'error' => 'Could not checkout branch: ' . $checkoutRes['output']
+            ], 400);
+        }
+
+        jsonResponse([
+            'exit_code' => 0,
+            'output' => "Switched to branch {$branchName}.\nYour in-progress changes were stashed on {$branchTag}.",
+            'stashed' => true
+        ]);
     }
 
+    // Strategy 2: Bring changes to target branch (Carry changes over)
+    if ($strategy === 'bring') {
+        $safeMsg = escapeshellarg("GitFlow temporary bring stash: " . time());
+        $stashRes = runCommand("git stash push -u -m {$safeMsg}", $repoPath);
+        if ($stashRes['exit_code'] !== 0) {
+            jsonResponse([
+                'exit_code' => $stashRes['exit_code'],
+                'output' => $stashRes['output'],
+                'error' => 'Failed to prepare changes before branch switch: ' . $stashRes['output']
+            ], 400);
+        }
+
+        $cmd = $create ? "git checkout -b {$safeBranch}" : "git checkout {$safeBranch}";
+        $checkoutRes = runCommand($cmd, $repoPath);
+        if ($checkoutRes['exit_code'] !== 0) {
+            // Rollback: restore stash on current branch
+            runCommand("git stash pop", $repoPath);
+            jsonResponse([
+                'exit_code' => $checkoutRes['exit_code'],
+                'output' => $checkoutRes['output'],
+                'error' => 'Could not checkout target branch: ' . $checkoutRes['output']
+            ], 400);
+        }
+
+        // Apply stashed changes on the new branch
+        $popRes = runCommand("git stash pop", $repoPath);
+        $hasConflicts = ($popRes['exit_code'] !== 0);
+
+        jsonResponse([
+            'exit_code' => 0,
+            'output' => $hasConflicts 
+                ? "Switched to {$branchName}, but some changes have merge conflicts:\n" . $popRes['output']
+                : "Switched to {$branchName} and carried over in-progress changes.",
+            'conflicts' => $hasConflicts
+        ]);
+    }
+
+    // Default: Direct checkout
+    $cmd = $create ? "git checkout -b {$safeBranch}" : "git checkout {$safeBranch}";
     $result = runCommand($cmd, $repoPath);
+
+    // Detect if git aborted because of uncommitted changes
+    if ($result['exit_code'] !== 0) {
+        $out = $result['output'];
+        if (stripos($out, 'overwritten by checkout') !== false || stripos($out, 'commit your changes or stash them') !== false) {
+            $result['has_uncommitted_conflict'] = true;
+        }
+    }
+
     jsonResponse($result);
+}
+
+// GET /api/stash?path=...&branch=...
+if ($uri === '/api/stash' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    $branch = trim($_GET['branch'] ?? '');
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    $res = runCommand("git stash list", $repoPath);
+    $stashes = [];
+    if ($res['exit_code'] === 0 && !empty($res['output'])) {
+        $lines = explode("\n", trim($res['output']));
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if (empty($line)) continue;
+            // Format: stash@{0}: On main: GitFlow stash
+            if (preg_match('/^(stash@\{(\d+)\}):\s*(.*)$/', $line, $m)) {
+                $ref = $m[1];
+                $idx = (int)$m[2];
+                $msg = $m[3];
+                $stashBranch = '';
+                if (preg_match('/(?:On|WIP on)\s+([^:]+):/i', $msg, $bm)) {
+                    $stashBranch = trim($bm[1]);
+                }
+                $stashes[] = [
+                    'ref' => $ref,
+                    'index' => $idx,
+                    'message' => $msg,
+                    'branch' => $stashBranch
+                ];
+            }
+        }
+    }
+
+    $branchStash = null;
+    if ($branch) {
+        foreach ($stashes as $s) {
+            if ($s['branch'] === $branch) {
+                $branchStash = $s;
+                break;
+            }
+        }
+    }
+
+    jsonResponse([
+        'stashes' => $stashes,
+        'branch_stash' => $branchStash
+    ]);
+}
+
+// POST /api/stash/restore
+if ($uri === '/api/stash/restore' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $ref = trim($body['ref'] ?? 'stash@{0}');
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    $safeRef = escapeshellarg($ref);
+    $res = runCommand("git stash pop {$safeRef}", $repoPath);
+    jsonResponse($res);
+}
+
+// POST /api/stash/discard
+if ($uri === '/api/stash/discard' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $ref = trim($body['ref'] ?? 'stash@{0}');
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    $safeRef = escapeshellarg($ref);
+    $res = runCommand("git stash drop {$safeRef}", $repoPath);
+    jsonResponse($res);
 }
 
 // POST /api/sync (fetch, pull, push)
