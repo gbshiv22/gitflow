@@ -405,11 +405,12 @@ body.resizing-row * {
 .file-item {
   display: flex;
   align-items: center;
-  padding: 6px 12px;
+  padding: 5px 12px;
   cursor: pointer;
   border-bottom: 1px solid rgba(48, 54, 61, 0.4);
   gap: 8px;
   transition: background-color 0.1s;
+  font-size: 12px;
 }
 
 .file-item:hover {
@@ -419,6 +420,68 @@ body.resizing-row * {
 .file-item.selected {
   background-color: rgba(56, 139, 253, 0.15);
   border-left: 3px solid var(--accent-blue);
+}
+
+.file-path-container {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.file-path-dir {
+  color: var(--text-muted);
+}
+
+.file-path-name {
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+.file-item.selected .file-path-dir {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.file-item.selected .file-path-name {
+  color: #ffffff;
+}
+
+/* GitHub Desktop Status Icons */
+.file-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.file-status-icon svg {
+  display: block;
+}
+
+.file-status-icon.status-modified {
+  color: #d29922;
+}
+
+.file-status-icon.status-added,
+.file-status-icon.status-untracked {
+  color: #3fb950;
+}
+
+.file-status-icon.status-deleted {
+  color: #f85149;
+}
+
+.file-status-icon.status-renamed {
+  color: #a371f7;
+}
+
+.file-status-icon.status-conflicted {
+  color: #f85149;
 }
 
 .file-status-badge {
@@ -601,9 +664,89 @@ body.resizing-row * {
 }
 
 .diff-line-hunk {
+  display: flex;
+  white-space: pre;
   background-color: var(--diff-hunk-bg);
   color: var(--diff-hunk-text);
-  font-weight: bold;
+  min-height: 22px;
+}
+
+.diff-line-expand-bottom {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.diff-hunk-expansion-gutter {
+  width: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+.diff-hunk-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 18px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--diff-hunk-text);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.diff-hunk-expand-btn:hover {
+  background-color: rgba(56, 139, 253, 0.25);
+  color: #fff;
+}
+
+[data-theme="light"] .diff-hunk-expansion-gutter {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="light"] .diff-hunk-expand-btn:hover {
+  background-color: rgba(9, 105, 218, 0.18);
+  color: #0969da;
+}
+
+/* Floating Diff Expansion Tooltip (matches GitHub Desktop) */
+.diff-floating-tooltip {
+  position: fixed;
+  z-index: 1050;
+  background-color: #24292f;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.diff-floating-tooltip::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 0 4px 4px 4px;
+  border-style: solid;
+  border-color: transparent transparent #24292f transparent;
+}
+
+.diff-floating-tooltip.tooltip-top::before {
+  top: auto;
+  bottom: -4px;
+  border-width: 4px 4px 0 4px;
+  border-color: #24292f transparent transparent transparent;
 }
 
 /* Resizable & Flexible Drawer (Bottom, Right, Fullscreen) */
@@ -1255,6 +1398,16 @@ body.resizing-row * {
   margin: 4px 0;
 }
 
+/* Changes Diff Container (Header fixed at top, viewport scrolls underneath) */
+.changes-diff-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+}
+
 /* Diff View Header & Binary Preview */
 .diff-file-header {
   height: 42px;
@@ -1265,6 +1418,9 @@ body.resizing-row * {
   align-items: center;
   justify-content: space-between;
   font-size: 13px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 20;
 }
 
 /* Diff Options Popover (GitHub Desktop exact styling) */
@@ -1552,6 +1708,39 @@ body.resizing-row * {
   background-color: #ddf4ff !important;
   border-left: 3px solid #0969da !important;
   color: #1f2328 !important;
+}
+
+[data-theme="light"] .file-path-dir {
+  color: #656d76 !important;
+}
+
+[data-theme="light"] .file-path-name {
+  color: #1f2328 !important;
+}
+
+[data-theme="light"] .file-item.selected .file-path-dir {
+  color: #57606a !important;
+}
+
+[data-theme="light"] .file-item.selected .file-path-name {
+  color: #0969da !important;
+}
+
+[data-theme="light"] .file-status-icon.status-modified {
+  color: #9a6700 !important;
+}
+
+[data-theme="light"] .file-status-icon.status-added,
+[data-theme="light"] .file-status-icon.status-untracked {
+  color: #1a7f37 !important;
+}
+
+[data-theme="light"] .file-status-icon.status-deleted {
+  color: #cf222e !important;
+}
+
+[data-theme="light"] .file-status-icon.status-renamed {
+  color: #8250df !important;
 }
 
 [data-theme="light"] .branch-option-card.active {
@@ -2110,7 +2299,16 @@ body.resizing-row * {
   padding: 4px 0;
 }
 
-/* History Commit Cards */
+/* History Commit Cards (Identical in both List and Graph view) */
+.history-list-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+  position: relative;
+}
+
 .history-card {
   padding: 9px 12px;
   margin: 3px 6px;
@@ -2141,6 +2339,187 @@ body.resizing-row * {
 [data-theme="light"] .history-card.selected {
   background-color: #0969da !important;
   color: #ffffff !important;
+}
+
+/* In graph mode, cards have margin-left for the continuous graph stream */
+.history-card.graph-mode {
+  margin-left: 48px !important;
+}
+
+.history-graph-canvas-svg {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+
+.graph-track-segment {
+  pointer-events: all !important;
+  cursor: pointer;
+}
+
+.graph-track-segment:hover .visual-line {
+  stroke-width: 3.5px !important;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.6));
+}
+
+.graph-node-group {
+  pointer-events: all !important;
+  cursor: pointer;
+}
+
+.graph-node-group:hover .visual-node {
+  r: 6px !important;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+}
+
+/* Floating Interactive Tooltip for Graph Nodes and Lines */
+.graph-floating-tooltip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 280px;
+  background-color: #1c2128;
+  color: #e6edf3;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  transition: opacity 0.12s ease-out;
+}
+
+.graph-floating-tooltip .tooltip-action {
+  font-weight: 600;
+  color: #58a6ff;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.graph-floating-tooltip .tooltip-detail {
+  color: #8b949e;
+  font-size: 11px;
+}
+
+.graph-floating-tooltip .tooltip-hash {
+  font-family: monospace;
+  color: #d2a8ff;
+  background: rgba(188, 140, 255, 0.15);
+  padding: 1px 4px;
+  border-radius: 3px;
+  margin-right: 4px;
+}
+
+[data-theme="light"] .graph-floating-tooltip {
+  background-color: #ffffff;
+  color: #1f2328;
+  border-color: #d0d7de;
+  box-shadow: 0 8px 24px rgba(140, 149, 159, 0.35);
+}
+
+[data-theme="light"] .graph-floating-tooltip .tooltip-action {
+  color: #0969da;
+}
+
+[data-theme="light"] .graph-floating-tooltip .tooltip-detail {
+  color: #57606a;
+}
+
+/* ==========================================================================
+   Visual Git Graph Styles (VS Code / GitHub Desktop Experience)
+   ========================================================================== */
+.history-view-toggle .btn {
+  border-color: var(--border-color);
+  color: var(--text-muted);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.history-view-toggle .btn:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+
+.history-view-toggle .btn.active {
+  background-color: #1f6feb;
+  color: #ffffff;
+  border-color: #1f6feb;
+}
+
+[data-theme="light"] .history-view-toggle .btn.active {
+  background-color: #0969da;
+  border-color: #0969da;
+  color: #ffffff;
+}
+
+/* Branch & Tag Badges */
+.graph-badges-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 3px;
+}
+
+.graph-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  line-height: 14px;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-badge-head {
+  background-color: #1f6feb;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(31, 111, 235, 0.4);
+}
+
+.graph-badge-branch {
+  background-color: rgba(56, 139, 253, 0.15);
+  color: #58a6ff;
+  border: 1px solid rgba(56, 139, 253, 0.35);
+}
+
+.graph-badge-remote {
+  background-color: rgba(188, 140, 255, 0.15);
+  color: #d2a8ff;
+  border: 1px solid rgba(188, 140, 255, 0.35);
+}
+
+.graph-badge-tag {
+  background-color: rgba(210, 153, 34, 0.15);
+  color: #e3b341;
+  border: 1px solid rgba(210, 153, 34, 0.35);
+}
+
+.history-short-hash {
+  font-family: monospace;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background-color: rgba(255, 255, 255, 0.06);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.history-card.selected .history-short-hash {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.25);
 }
 
 .history-card-header {
@@ -2193,6 +2572,59 @@ body.resizing-row * {
   gap: 5px;
   min-width: 0;
   overflow: hidden;
+}
+
+.history-card-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #30363d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #c9d1d9;
+  flex-shrink: 0;
+}
+
+.history-card.selected .history-card-avatar {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.history-card-authors {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+[data-theme="light"] .history-card-authors {
+  color: #656d76;
+}
+
+.history-card.selected .history-card-authors {
+  color: #ffffff !important;
+}
+
+.unpushed-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #388bfd;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.history-card.selected .unpushed-badge {
+  background-color: #ffffff;
+  color: #1f6feb;
 }
 
 .history-card-avatar {

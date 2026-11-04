@@ -52,6 +52,7 @@ class GitGui {
 
     // History & Commit Inspector state
     this.activeSidebarTab = localStorage.getItem('gitflow_active_sidebar_tab') || 'changes';
+    this.historyViewMode = localStorage.getItem('gitflow_history_view_mode') || 'graph';
     this.historyCommits = [];
     this.selectedCommit = null;
     this.selectedCommitDetails = null;
@@ -202,6 +203,7 @@ class GitGui {
       commitBranchBadge: document.getElementById('commitBranchBadge'),
       tabBtnDiff: document.getElementById('tabBtnDiff'),
       tabBtnHistory: document.getElementById('tabBtnHistory'),
+      changesDiffContainer: document.getElementById('changesDiffContainer'),
       diffViewport: document.getElementById('diffViewport'),
       diffEmptyState: document.getElementById('diffEmptyState'),
       diffContent: document.getElementById('diffContent'),
@@ -214,6 +216,10 @@ class GitGui {
       changesViewContainer: document.getElementById('changesViewContainer'),
       historyViewContainer: document.getElementById('historyViewContainer'),
       historySearchInput: document.getElementById('historySearchInput'),
+      btnHistoryViewGraph: document.getElementById('btnHistoryViewGraph'),
+      btnHistoryViewList: document.getElementById('btnHistoryViewList'),
+      graphTooltip: document.getElementById('graphTooltip'),
+      diffTooltip: document.getElementById('diffTooltip'),
 
       // Detailed Commit Inspector (Right Pane)
       commitInspector: document.getElementById('commitInspector'),
@@ -370,6 +376,8 @@ class GitGui {
 
       // Diff Options Gear Menu
       btnDiffOptions: document.getElementById('btnDiffOptions'),
+      btnDiffExpandAll: document.getElementById('btnDiffExpandAll'),
+      btnInspectorDiffExpandAll: document.getElementById('btnInspectorDiffExpandAll'),
       diffOptionsPopover: document.getElementById('diffOptionsPopover'),
       chkHideWhitespace: document.getElementById('chkHideWhitespace'),
       radioDiffUnified: document.getElementById('radioDiffUnified'),
@@ -725,6 +733,19 @@ class GitGui {
       });
     }
 
+    // History View Mode Toggle (Visual Git Graph / Compact List)
+    if (this.dom.btnHistoryViewGraph) {
+      this.dom.btnHistoryViewGraph.addEventListener('click', () => {
+        this.setHistoryViewMode('graph');
+      });
+    }
+    if (this.dom.btnHistoryViewList) {
+      this.dom.btnHistoryViewList.addEventListener('click', () => {
+        this.setHistoryViewMode('list');
+      });
+    }
+    this.updateHistoryViewToggleUI();
+
     // Copy Commit Hash Button
     if (this.dom.btnCopyCommitHash) {
       this.dom.btnCopyCommitHash.addEventListener('click', () => {
@@ -964,6 +985,17 @@ class GitGui {
             this.renderDiff(this.currentRawDiffData, this.selectedFile.path);
           }
         }
+      });
+    }
+
+    if (this.dom.btnDiffExpandAll) {
+      this.dom.btnDiffExpandAll.addEventListener('click', () => {
+        this.toggleExpandWholeDiff(false);
+      });
+    }
+    if (this.dom.btnInspectorDiffExpandAll) {
+      this.dom.btnInspectorDiffExpandAll.addEventListener('click', () => {
+        this.toggleExpandWholeDiff(true);
       });
     }
 
@@ -1374,7 +1406,10 @@ class GitGui {
       const hasChanged = newSignature !== this.lastStatusSignature;
       this.lastStatusSignature = newSignature;
 
-      this.files = data.files || [];
+      // Sort files alphabetically by path (GitHub Desktop style)
+      this.files = (data.files || []).slice().sort((a, b) => {
+        return a.path.localeCompare(b.path, undefined, { sensitivity: 'base', numeric: true });
+      });
 
       if (hasChanged || !isSilent) {
         this.renderFileList();
@@ -1445,9 +1480,10 @@ class GitGui {
     const visibleFiles = this.files.filter(file => {
       // 1. Text filter
       if (this.filterText) {
-        const pathLower = file.path.toLowerCase();
+        const pathLower = file.path.toLowerCase().replace(/\\/g, '/');
+        const winPathLower = file.path.toLowerCase().replace(/\//g, '\\');
         const nameLower = file.name.toLowerCase();
-        if (!pathLower.includes(this.filterText) && !nameLower.includes(this.filterText)) {
+        if (!pathLower.includes(this.filterText) && !winPathLower.includes(this.filterText) && !nameLower.includes(this.filterText)) {
           return false;
         }
       }
@@ -1491,18 +1527,41 @@ class GitGui {
         this.toggleFileStaging(file, cb.checked);
       });
 
-      const label = document.createElement('div');
-      label.className = 'flex-grow-1 text-truncate';
-      label.title = file.path;
-      label.textContent = file.name;
+      // Format Windows-style path (public\css\app.css) with directory dimmed and filename highlighted (GitHub Desktop style)
+      const normalizedPath = file.path.replace(/\//g, '\\');
+      const lastSlashIndex = normalizedPath.lastIndexOf('\\');
 
-      const badge = document.createElement('span');
-      badge.className = `file-status-badge status-${file.status}`;
-      badge.textContent = file.status;
+      const pathContainer = document.createElement('div');
+      pathContainer.className = 'file-path-container flex-grow-1 text-truncate';
+      pathContainer.title = normalizedPath;
+
+      if (lastSlashIndex !== -1) {
+        const dirPart = normalizedPath.substring(0, lastSlashIndex + 1);
+        const namePart = normalizedPath.substring(lastSlashIndex + 1);
+
+        const dirSpan = document.createElement('span');
+        dirSpan.className = 'file-path-dir';
+        dirSpan.textContent = dirPart;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'file-path-name';
+        nameSpan.textContent = namePart;
+
+        pathContainer.appendChild(dirSpan);
+        pathContainer.appendChild(nameSpan);
+      } else {
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'file-path-name';
+        nameSpan.textContent = normalizedPath;
+        pathContainer.appendChild(nameSpan);
+      }
+
+      // GitHub Desktop status icon (Square icon with +, dot, -, or arrow)
+      const statusIcon = this.getFileStatusIcon(file.status);
 
       item.appendChild(cb);
-      item.appendChild(label);
-      item.appendChild(badge);
+      item.appendChild(pathContainer);
+      item.appendChild(statusIcon);
 
       item.addEventListener('click', () => {
         this.dom.fileListContainer.querySelectorAll('.file-item').forEach(el => el.classList.remove('selected'));
@@ -1556,12 +1615,45 @@ class GitGui {
     }
   }
 
+  getFileStatusIcon(status) {
+    const iconSpan = document.createElement('span');
+    iconSpan.className = `file-status-icon status-${status}`;
+
+    let title = 'Modified';
+    let svgPath = '';
+
+    if (status === 'untracked' || status === 'added') {
+      title = status === 'untracked' ? 'Untracked' : 'Added';
+      // GitHub Desktop diff-added square icon with +
+      svgPath = '<path d="M13.25 1.5H2.75A1.25 1.25 0 0 0 1.5 2.75v10.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25V2.75c0-.69-.56-1.25-1.25-1.25ZM2.75 3h10.5v10.5H2.75V3Zm5.75 2.5a.75.75 0 0 0-1.5 0V7.5H4.5a.75.75 0 0 0 0 1.5H7v2.5a.75.75 0 0 0 1.5 0V9h2.5a.75.75 0 0 0 0-1.5H8.5V5.5Z"></path>';
+    } else if (status === 'deleted') {
+      title = 'Deleted';
+      // GitHub Desktop diff-removed square icon with -
+      svgPath = '<path d="M13.25 1.5H2.75A1.25 1.25 0 0 0 1.5 2.75v10.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25V2.75c0-.69-.56-1.25-1.25-1.25ZM2.75 3h10.5v10.5H2.75V3Zm1.75 4.25a.75.75 0 0 0 0 1.5h7a.75.75 0 0 0 0-1.5h-7Z"></path>';
+    } else if (status === 'renamed') {
+      title = 'Renamed';
+      // GitHub Desktop diff-renamed square icon with arrow
+      svgPath = '<path d="M13.25 1.5H2.75A1.25 1.25 0 0 0 1.5 2.75v10.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25V2.75c0-.69-.56-1.25-1.25-1.25ZM2.75 3h10.5v10.5H2.75V3Zm3.47 2.22a.75.75 0 0 0-1.06 1.06L6.94 8l-1.78 1.72a.75.75 0 1 0 1.06 1.06l2.31-2.25a.75.75 0 0 0 0-1.06L6.22 5.22Z"></path>';
+    } else if (status === 'conflicted') {
+      title = 'Conflicted';
+      svgPath = '<path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm9 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm-.25-6.25a.75.75 0 0 0-1.5 0v3.5a.75.75 0 0 0 1.5 0v-3.5Z"></path>';
+    } else {
+      // Modified - GitHub Desktop diff-modified square icon with circle/bullet
+      title = 'Modified';
+      svgPath = '<path d="M2.75 1.5h10.5c.69 0 1.25.56 1.25 1.25v10.5c0 .69-.56 1.25-1.25 1.25H2.75A1.25 1.25 0 0 1 1.5 13.25V2.75c0-.69.56-1.25 1.25-1.25ZM2.75 3v10.5h10.5V3H2.75ZM8 10.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"></path>';
+    }
+
+    iconSpan.title = title;
+    iconSpan.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">${svgPath}</svg>`;
+    return iconSpan;
+  }
+
   async loadFileDiff(file) {
     this.dom.diffEmptyState.style.display = 'none';
     this.dom.diffContent.style.display = 'block';
     if (this.dom.diffFileHeader) {
       this.dom.diffFileHeader.style.display = 'flex';
-      this.dom.diffHeaderFileName.textContent = file.path;
+      this.dom.diffHeaderFileName.textContent = file.path.replace(/\//g, '\\');
       this.dom.diffHeaderStatusBadge.className = `file-status-badge status-${file.status}`;
       this.dom.diffHeaderStatusBadge.textContent = file.status;
     }
@@ -1625,147 +1717,598 @@ class GitGui {
       return;
     }
 
-    // Check if user selected Split diff view
-    if (this.diffOptions.display === 'split') {
-      this.renderSplitDiff(data, filePath, container);
-      return;
+    let diffState = data._parsedDiffState;
+    if (!diffState || diffState.rawDiff !== rawDiff) {
+      const parsed = this.parseDiffToHunks(rawDiff, data.file_content);
+      diffState = {
+        rawDiff: rawDiff,
+        hunks: parsed.hunks,
+        contentLines: parsed.contentLines,
+        filePath: filePath,
+        fileContent: data.file_content,
+        container: container,
+        isWholeExpanded: false
+      };
+      data._parsedDiffState = diffState;
     }
 
-    const lines = rawDiff.split('\n');
-    let html = '';
+    this.renderParsedDiff(diffState, container);
+  }
+
+  parseDiffToHunks(diffText, fileContent) {
+    if (!diffText || typeof diffText !== 'string') return { hunks: [], contentLines: [] };
+
+    let contentLines = [];
+    if (fileContent && typeof fileContent === 'string') {
+      const normalized = fileContent.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      contentLines = normalized.split('\n');
+    }
+
+    const lines = diffText.split('\n');
+    const hunks = [];
+    let currentHunk = null;
     let oldLine = 0;
     let newLine = 0;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      let lineClass = '';
-      let displayOld = '';
-      let displayNew = '';
 
       if (line.startsWith('@@')) {
-        lineClass = 'diff-line-hunk';
-        const match = line.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+        const match = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/);
         if (match) {
-          oldLine = parseInt(match[1], 10) - 1;
-          newLine = parseInt(match[2], 10) - 1;
+          const oldStart = parseInt(match[1], 10);
+          const oldCount = match[2] !== undefined ? parseInt(match[2], 10) : 1;
+          const newStart = parseInt(match[3], 10);
+          const newCount = match[4] !== undefined ? parseInt(match[4], 10) : 1;
+          const heading = match[5] || '';
+
+          oldLine = oldStart;
+          newLine = newStart;
+
+          currentHunk = {
+            header: {
+              oldStartLine: oldStart,
+              oldLineCount: oldCount,
+              newStartLine: newStart,
+              newLineCount: newCount,
+              headingText: heading,
+              raw: line
+            },
+            lines: [],
+            expansionType: 'none',
+            isDummy: false
+          };
+          hunks.push(currentHunk);
+          continue;
         }
-      } else if (line.startsWith('+') && !line.startsWith('+++')) {
-        lineClass = 'diff-line-add';
-        newLine++;
-        displayNew = newLine;
-      } else if (line.startsWith('-') && !line.startsWith('---')) {
-        lineClass = 'diff-line-del';
-        oldLine++;
-        displayOld = oldLine;
-      } else if (line.startsWith(' ') || (!line.startsWith('\\') && line.length > 0)) {
-        oldLine++;
-        newLine++;
-        displayOld = oldLine;
-        displayNew = newLine;
       }
 
-      const escapedContent = this.escapeHtml(line);
+      if (!currentHunk) {
+        continue;
+      }
+
+      if (line.startsWith('+') && !line.startsWith('+++')) {
+        currentHunk.lines.push({
+          type: 'add',
+          oldNum: '',
+          newNum: newLine,
+          text: line,
+          content: line.substring(1)
+        });
+        newLine++;
+      } else if (line.startsWith('-') && !line.startsWith('---')) {
+        currentHunk.lines.push({
+          type: 'del',
+          oldNum: oldLine,
+          newNum: '',
+          text: line,
+          content: line.substring(1)
+        });
+        oldLine++;
+      } else if (line.startsWith(' ') || (!line.startsWith('\\') && line.length > 0)) {
+        currentHunk.lines.push({
+          type: 'context',
+          oldNum: oldLine,
+          newNum: newLine,
+          text: line,
+          content: line.startsWith(' ') ? line.substring(1) : line
+        });
+        oldLine++;
+        newLine++;
+      } else if (line.startsWith('\\')) {
+        currentHunk.lines.push({
+          type: 'info',
+          oldNum: '',
+          newNum: '',
+          text: line,
+          content: line
+        });
+      }
+    }
+
+    this.recomputeHunkExpansionTypes(hunks, contentLines);
+
+    return { hunks, contentLines };
+  }
+
+  recomputeHunkExpansionTypes(hunks, contentLines) {
+    if (!hunks || !hunks.length) return;
+
+    // Remove any existing dummy hunks at the end
+    while (hunks.length && hunks[hunks.length - 1].isDummy) {
+      hunks.pop();
+    }
+
+    const canExpand = contentLines && contentLines.length > 0;
+
+    for (let i = 0; i < hunks.length; i++) {
+      const hunk = hunks[i];
+      if (!canExpand) {
+        hunk.expansionType = 'none';
+        continue;
+      }
+
+      if (i === 0) {
+        if (hunk.header.oldStartLine > 1 && hunk.header.newStartLine > 1) {
+          hunk.expansionType = 'up';
+        } else {
+          hunk.expansionType = 'none';
+        }
+      } else {
+        const prevHunk = hunks[i - 1];
+        const prevEnd = prevHunk.header.newStartLine + prevHunk.header.newLineCount;
+        const gap = hunk.header.newStartLine - prevEnd;
+
+        if (gap <= 0) {
+          hunk.expansionType = 'none';
+        } else if (gap <= 20) {
+          hunk.expansionType = 'short';
+        } else {
+          hunk.expansionType = 'both';
+        }
+      }
+    }
+
+    // Check if bottom dummy hunk is needed
+    if (canExpand && hunks.length > 0) {
+      const lastHunk = hunks[hunks.length - 1];
+      const lastNewEnd = lastHunk.header.newStartLine + lastHunk.header.newLineCount;
+      if (lastNewEnd <= contentLines.length) {
+        const dummyOldStart = lastHunk.header.oldStartLine + lastHunk.header.oldLineCount;
+        const dummyNewStart = lastNewEnd;
+        hunks.push({
+          header: {
+            oldStartLine: dummyOldStart,
+            oldLineCount: 0,
+            newStartLine: dummyNewStart,
+            newLineCount: 0,
+            headingText: '',
+            raw: ''
+          },
+          lines: [],
+          expansionType: 'down',
+          isDummy: true
+        });
+      }
+    }
+  }
+
+  expandHunk(diffState, hunkIndex, direction, targetContainer = null, customStep = 20) {
+    const { hunks, contentLines } = diffState;
+    if (!hunks || !contentLines || !contentLines.length) return;
+
+    const step = customStep || 20;
+
+    if (direction === 'short') {
+      this.expandHunk(diffState, hunkIndex, 'up', targetContainer, 999999);
+      return;
+    }
+
+    if (direction === 'up') {
+      const hunk = hunks[hunkIndex];
+      if (!hunk || hunk.isDummy) return;
+
+      const prevHunk = hunkIndex > 0 ? hunks[hunkIndex - 1] : null;
+      const upLimit = prevHunk ? (prevHunk.header.newStartLine + prevHunk.header.newLineCount) : 1;
+
+      const curNewStart = hunk.header.newStartLine;
+      const curOldStart = hunk.header.oldStartLine;
+
+      const from = Math.max(upLimit, curNewStart - step);
+      const to = curNewStart;
+      const linesToAdd = contentLines.slice(from - 1, to - 1);
+      const numAdded = linesToAdd.length;
+
+      if (numAdded === 0) return;
+
+      const newLines = [];
+      for (let i = 0; i < numAdded; i++) {
+        const newNum = from + i;
+        const oldNum = curOldStart - (numAdded - i);
+        newLines.push({
+          type: 'context',
+          oldNum: oldNum,
+          newNum: newNum,
+          text: ' ' + linesToAdd[i],
+          content: linesToAdd[i]
+        });
+      }
+
+      hunk.lines.unshift(...newLines);
+      hunk.header.oldStartLine -= numAdded;
+      hunk.header.oldLineCount += numAdded;
+      hunk.header.newStartLine -= numAdded;
+      hunk.header.newLineCount += numAdded;
+
+      // Check if merged with prevHunk
+      if (from === upLimit && prevHunk) {
+        prevHunk.lines.push(...hunk.lines);
+        prevHunk.header.oldLineCount += hunk.header.oldLineCount;
+        prevHunk.header.newLineCount += hunk.header.newLineCount;
+        hunks.splice(hunkIndex, 1);
+      }
+    } else if (direction === 'down') {
+      let targetIndex = hunkIndex;
+      if (hunks[hunkIndex] && hunks[hunkIndex].isDummy) {
+        targetIndex = hunkIndex - 1;
+      }
+      const hunk = hunks[targetIndex];
+      if (!hunk) return;
+
+      const nextHunk = (targetIndex + 1 < hunks.length && !hunks[targetIndex + 1].isDummy) ? hunks[targetIndex + 1] : null;
+      const curNewEnd = hunk.header.newStartLine + hunk.header.newLineCount;
+      const curOldEnd = hunk.header.oldStartLine + hunk.header.oldLineCount;
+      const downLimit = nextHunk ? nextHunk.header.newStartLine : (contentLines.length + 1);
+
+      const from = curNewEnd;
+      const to = Math.min(downLimit, curNewEnd + step);
+      const linesToAdd = contentLines.slice(from - 1, to - 1);
+      const numAdded = linesToAdd.length;
+
+      if (numAdded === 0) return;
+
+      const newLines = [];
+      for (let i = 0; i < numAdded; i++) {
+        const newNum = curNewEnd + i;
+        const oldNum = curOldEnd + i;
+        newLines.push({
+          type: 'context',
+          oldNum: oldNum,
+          newNum: newNum,
+          text: ' ' + linesToAdd[i],
+          content: linesToAdd[i]
+        });
+      }
+
+      hunk.lines.push(...newLines);
+      hunk.header.oldLineCount += numAdded;
+      hunk.header.newLineCount += numAdded;
+
+      // Check if merged with nextHunk
+      if (to === downLimit && nextHunk) {
+        hunk.lines.push(...nextHunk.lines);
+        hunk.header.oldLineCount += nextHunk.header.oldLineCount;
+        hunk.header.newLineCount += nextHunk.header.newLineCount;
+        hunks.splice(targetIndex + 1, 1);
+      }
+    }
+
+    this.recomputeHunkExpansionTypes(hunks, contentLines);
+    this.renderParsedDiff(diffState, targetContainer);
+  }
+
+  toggleExpandWholeDiff(isInspector = false) {
+    const data = isInspector ? this.currentInspectorDiffData : this.currentRawDiffData;
+    const container = isInspector ? this.dom.inspectorDiffContent : this.dom.diffContent;
+    if (!data || !data._parsedDiffState) return;
+
+    const diffState = data._parsedDiffState;
+    const { contentLines } = diffState;
+    if (!contentLines || !contentLines.length) return;
+
+    if (diffState.isWholeExpanded) {
+      const parsed = this.parseDiffToHunks(diffState.rawDiff, diffState.fileContent);
+      diffState.hunks = parsed.hunks;
+      diffState.isWholeExpanded = false;
+      this.renderParsedDiff(diffState, container);
+    } else {
+      diffState.isWholeExpanded = true;
+      let guard = 0;
+      while (guard++ < 200) {
+        const hunks = diffState.hunks;
+        if (hunks.length === 0) break;
+
+        const first = hunks[0];
+        if (first.expansionType === 'up') {
+          this.expandHunk(diffState, 0, 'up', container, 999999);
+          continue;
+        }
+
+        if (hunks.length > 1) {
+          if (hunks[1].isDummy) {
+            this.expandHunk(diffState, 1, 'down', container, 999999);
+          } else {
+            this.expandHunk(diffState, 1, 'short', container, 999999);
+          }
+          continue;
+        }
+
+        // Only 1 hunk remaining
+        if (hunks.length === 2 && hunks[1].isDummy) {
+          this.expandHunk(diffState, 1, 'down', container, 999999);
+          continue;
+        }
+
+        break;
+      }
+      this.renderParsedDiff(diffState, container);
+    }
+  }
+
+  renderParsedDiff(diffState, targetContainer = null) {
+    const container = targetContainer || diffState.container || this.dom.diffContent;
+    if (!container) return;
+
+    diffState.container = container;
+
+    if (this.diffOptions.display === 'split') {
+      this.renderParsedSplitDiff(diffState, container);
+      return;
+    }
+
+    const { hunks } = diffState;
+    let html = '';
+
+    const iconFoldUp = `<svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M7.823 1.677 4.927 4.573A.25.25 0 0 0 5.104 5H7.25v3.236a.75.75 0 1 0 1.5 0V5h2.146a.25.25 0 0 0 .177-.427L8.177 1.677a.25.25 0 0 0-.354 0ZM13.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Zm-3.75.75a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1-.75-.75ZM7.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5ZM4 11.75a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1-.75-.75ZM1.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Z"/></svg>`;
+    const iconFoldDown = `<svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="m8.177 14.323 2.896-2.896a.25.25 0 0 0-.177-.427H8.75V7.764a.75.75 0 1 0-1.5 0V11H5.104a.25.25 0 0 0-.177.427l2.896 2.896a.25.25 0 0 0 .354 0ZM2.25 5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 4.25a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5a.75.75 0 0 1 .75.75ZM8.25 5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 4.25a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5a.75.75 0 0 1 .75.75Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"/></svg>`;
+    const iconFoldAll = `<svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M10.896 2H8.75V.75a.75.75 0 0 0-1.5 0V2H5.104a.25.25 0 0 0-.177.427l2.896 2.896a.25.25 0 0 0 .354 0l2.896-2.896A.25.25 0 0 0 10.896 2ZM8.75 15.25a.75.75 0 0 1-1.5 0V14H5.104a.25.25 0 0 1-.177-.427l2.896-2.896a.25.25 0 0 1 .354 0l2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25Zm-6.5-6.5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"/></svg>`;
+
+    for (let idx = 0; idx < hunks.length; idx++) {
+      const hunk = hunks[idx];
+
+      if (hunk.isDummy) {
+        html += `
+          <div class="diff-line diff-line-hunk diff-line-expand-bottom">
+            <div class="diff-hunk-expansion-gutter">
+              <button type="button" class="diff-hunk-expand-btn" data-action="down" data-hunk="${idx}" data-tooltip="Expand Down" aria-label="Expand Down">
+                ${iconFoldDown}
+              </button>
+            </div>
+            <span class="diff-line-content"></span>
+          </div>
+        `;
+        continue;
+      }
+
+      let gutterHtml = '';
+      if (hunk.expansionType === 'up') {
+        gutterHtml = `
+          <button type="button" class="diff-hunk-expand-btn" data-action="up" data-hunk="${idx}" data-tooltip="Expand Up" aria-label="Expand Up">
+            ${iconFoldUp}
+          </button>
+        `;
+      } else if (hunk.expansionType === 'short') {
+        gutterHtml = `
+          <button type="button" class="diff-hunk-expand-btn" data-action="short" data-hunk="${idx}" data-tooltip="Expand All" aria-label="Expand All">
+            ${iconFoldAll}
+          </button>
+        `;
+      } else if (hunk.expansionType === 'both') {
+        gutterHtml = `
+          <button type="button" class="diff-hunk-expand-btn me-1" data-action="down" data-hunk="${idx - 1}" data-tooltip="Expand Down" aria-label="Expand Down">
+            ${iconFoldDown}
+          </button>
+          <button type="button" class="diff-hunk-expand-btn" data-action="up" data-hunk="${idx}" data-tooltip="Expand Up" aria-label="Expand Up">
+            ${iconFoldUp}
+          </button>
+        `;
+      }
+
+      const headerText = `@@ -${hunk.header.oldStartLine},${hunk.header.oldLineCount} +${hunk.header.newStartLine},${hunk.header.newLineCount} @@${hunk.header.headingText}`;
+
       html += `
-        <div class="diff-line ${lineClass}">
-          <span class="diff-line-num">${displayOld}</span>
-          <span class="diff-line-num">${displayNew}</span>
-          <span class="diff-line-content">${escapedContent}</span>
+        <div class="diff-line diff-line-hunk">
+          <div class="diff-hunk-expansion-gutter">
+            ${gutterHtml}
+          </div>
+          <span class="diff-line-content">${this.escapeHtml(headerText)}</span>
         </div>
       `;
+
+      for (let l = 0; l < hunk.lines.length; l++) {
+        const item = hunk.lines[l];
+        let lineClass = '';
+        if (item.type === 'add') lineClass = 'diff-line-add';
+        else if (item.type === 'del') lineClass = 'diff-line-del';
+
+        html += `
+          <div class="diff-line ${lineClass}">
+            <span class="diff-line-num">${item.oldNum || ''}</span>
+            <span class="diff-line-num">${item.newNum || ''}</span>
+            <span class="diff-line-content">${this.escapeHtml(item.text)}</span>
+          </div>
+        `;
+      }
     }
 
     container.innerHTML = html;
+    this.bindDiffExpansionEvents(container, diffState);
   }
 
-  renderSplitDiff(data, filePath, targetContainer = null) {
-    const container = targetContainer || this.dom.diffContent;
+  renderParsedSplitDiff(diffState, targetContainer = null) {
+    const container = targetContainer || diffState.container || this.dom.diffContent;
     if (!container) return;
 
-    const rawDiff = data.diff || '';
-    const lines = rawDiff.split('\n');
+    diffState.container = container;
+
+    const { hunks } = diffState;
     let rowsHtml = '';
-    let oldNum = 0;
-    let newNum = 0;
 
-    let pendingDel = [];
-    let pendingAdd = [];
+    const iconFoldUp = `<svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M7.823 1.677 4.927 4.573A.25.25 0 0 0 5.104 5H7.25v3.236a.75.75 0 1 0 1.5 0V5h2.146a.25.25 0 0 0 .177-.427L8.177 1.677a.25.25 0 0 0-.354 0ZM13.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Zm-3.75.75a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1-.75-.75ZM7.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5ZM4 11.75a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1-.75-.75ZM1.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Z"/></svg>`;
+    const iconFoldDown = `<svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="m8.177 14.323 2.896-2.896a.25.25 0 0 0-.177-.427H8.75V7.764a.75.75 0 1 0-1.5 0V11H5.104a.25.25 0 0 0-.177.427l2.896 2.896a.25.25 0 0 0 .354 0ZM2.25 5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 4.25a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5a.75.75 0 0 1 .75.75ZM8.25 5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 4.25a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5a.75.75 0 0 1 .75.75Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"/></svg>`;
+    const iconFoldAll = `<svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M10.896 2H8.75V.75a.75.75 0 0 0-1.5 0V2H5.104a.25.25 0 0 0-.177.427l2.896 2.896a.25.25 0 0 0 .354 0l2.896-2.896A.25.25 0 0 0 10.896 2ZM8.75 15.25a.75.75 0 0 1-1.5 0V14H5.104a.25.25 0 0 1-.177-.427l2.896-2.896a.25.25 0 0 1 .354 0l2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25Zm-6.5-6.5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"/></svg>`;
 
-    const flushPending = () => {
-      const maxLen = Math.max(pendingDel.length, pendingAdd.length);
-      for (let i = 0; i < maxLen; i++) {
-        const del = pendingDel[i];
-        const add = pendingAdd[i];
+    for (let idx = 0; idx < hunks.length; idx++) {
+      const hunk = hunks[idx];
 
-        const leftHtml = del ? `
-          <div class="split-diff-pane left-pane diff-line-del">
-            <span class="diff-line-num">${del.num}</span>
-            <span class="diff-line-content">${this.escapeHtml(del.text)}</span>
-          </div>
-        ` : `
-          <div class="split-diff-pane left-pane split-diff-empty">
-            <span class="diff-line-num"></span>
-            <span class="diff-line-content"></span>
-          </div>
-        `;
-
-        const rightHtml = add ? `
-          <div class="split-diff-pane diff-line-add">
-            <span class="diff-line-num">${add.num}</span>
-            <span class="diff-line-content">${this.escapeHtml(add.text)}</span>
-          </div>
-        ` : `
-          <div class="split-diff-pane split-diff-empty">
-            <span class="diff-line-num"></span>
-            <span class="diff-line-content"></span>
-          </div>
-        `;
-
-        rowsHtml += `<div class="split-diff-row">${leftHtml}${rightHtml}</div>`;
-      }
-      pendingDel = [];
-      pendingAdd = [];
-    };
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-
-      if (line.startsWith('@@')) {
-        flushPending();
-        const match = line.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-        if (match) {
-          oldNum = parseInt(match[1], 10) - 1;
-          newNum = parseInt(match[2], 10) - 1;
-        }
-        rowsHtml += `<div class="split-diff-hunk">${this.escapeHtml(line)}</div>`;
-      } else if (line.startsWith('-') && !line.startsWith('---')) {
-        oldNum++;
-        pendingDel.push({ num: oldNum, text: line });
-      } else if (line.startsWith('+') && !line.startsWith('+++')) {
-        newNum++;
-        pendingAdd.push({ num: newNum, text: line });
-      } else if (line.startsWith(' ') || (!line.startsWith('\\') && line.length > 0 && !line.startsWith('diff ') && !line.startsWith('index '))) {
-        flushPending();
-        oldNum++;
-        newNum++;
-        const escaped = this.escapeHtml(line);
+      if (hunk.isDummy) {
         rowsHtml += `
-          <div class="split-diff-row">
-            <div class="split-diff-pane left-pane">
-              <span class="diff-line-num">${oldNum}</span>
-              <span class="diff-line-content">${escaped}</span>
+          <div class="split-diff-hunk diff-line-expand-bottom d-flex align-items-center">
+            <div class="diff-hunk-expansion-gutter me-2">
+              <button type="button" class="diff-hunk-expand-btn" data-action="down" data-hunk="${idx}" data-tooltip="Expand Down" aria-label="Expand Down">
+                ${iconFoldDown}
+              </button>
             </div>
-            <div class="split-diff-pane">
-              <span class="diff-line-num">${newNum}</span>
-              <span class="diff-line-content">${escaped}</span>
-            </div>
+            <span></span>
           </div>
         `;
+        continue;
       }
+
+      let gutterHtml = '';
+      if (hunk.expansionType === 'up') {
+        gutterHtml = `
+          <button type="button" class="diff-hunk-expand-btn" data-action="up" data-hunk="${idx}" data-tooltip="Expand Up" aria-label="Expand Up">
+            ${iconFoldUp}
+          </button>
+        `;
+      } else if (hunk.expansionType === 'short') {
+        gutterHtml = `
+          <button type="button" class="diff-hunk-expand-btn" data-action="short" data-hunk="${idx}" data-tooltip="Expand All" aria-label="Expand All">
+            ${iconFoldAll}
+          </button>
+        `;
+      } else if (hunk.expansionType === 'both') {
+        gutterHtml = `
+          <button type="button" class="diff-hunk-expand-btn me-1" data-action="down" data-hunk="${idx - 1}" data-tooltip="Expand Down" aria-label="Expand Down">
+            ${iconFoldDown}
+          </button>
+          <button type="button" class="diff-hunk-expand-btn" data-action="up" data-hunk="${idx}" data-tooltip="Expand Up" aria-label="Expand Up">
+            ${iconFoldUp}
+          </button>
+        `;
+      }
+
+      const headerText = `@@ -${hunk.header.oldStartLine},${hunk.header.oldLineCount} +${hunk.header.newStartLine},${hunk.header.newLineCount} @@${hunk.header.headingText}`;
+
+      rowsHtml += `
+        <div class="split-diff-hunk d-flex align-items-center">
+          <div class="diff-hunk-expansion-gutter me-2">
+            ${gutterHtml}
+          </div>
+          <span>${this.escapeHtml(headerText)}</span>
+        </div>
+      `;
+
+      let pendingDel = [];
+      let pendingAdd = [];
+
+      const flushSplitPending = () => {
+        const maxLen = Math.max(pendingDel.length, pendingAdd.length);
+        for (let k = 0; k < maxLen; k++) {
+          const del = pendingDel[k];
+          const add = pendingAdd[k];
+
+          const leftHtml = del ? `
+            <div class="split-diff-pane left-pane diff-line-del">
+              <span class="diff-line-num">${del.oldNum || ''}</span>
+              <span class="diff-line-content">${this.escapeHtml(del.text)}</span>
+            </div>
+          ` : `
+            <div class="split-diff-pane left-pane split-diff-empty">
+              <span class="diff-line-num"></span>
+              <span class="diff-line-content"></span>
+            </div>
+          `;
+
+          const rightHtml = add ? `
+            <div class="split-diff-pane diff-line-add">
+              <span class="diff-line-num">${add.newNum || ''}</span>
+              <span class="diff-line-content">${this.escapeHtml(add.text)}</span>
+            </div>
+          ` : `
+            <div class="split-diff-pane split-diff-empty">
+              <span class="diff-line-num"></span>
+              <span class="diff-line-content"></span>
+            </div>
+          `;
+
+          rowsHtml += `<div class="split-diff-row">${leftHtml}${rightHtml}</div>`;
+        }
+        pendingDel = [];
+        pendingAdd = [];
+      };
+
+      for (let l = 0; l < hunk.lines.length; l++) {
+        const item = hunk.lines[l];
+        if (item.type === 'del') {
+          pendingDel.push(item);
+        } else if (item.type === 'add') {
+          pendingAdd.push(item);
+        } else if (item.type === 'context') {
+          flushSplitPending();
+          rowsHtml += `
+            <div class="split-diff-row">
+              <div class="split-diff-pane left-pane">
+                <span class="diff-line-num">${item.oldNum || ''}</span>
+                <span class="diff-line-content">${this.escapeHtml(item.text)}</span>
+              </div>
+              <div class="split-diff-pane">
+                <span class="diff-line-num">${item.newNum || ''}</span>
+                <span class="diff-line-content">${this.escapeHtml(item.text)}</span>
+              </div>
+            </div>
+          `;
+        }
+      }
+      flushSplitPending();
     }
 
-    flushPending();
-
     container.innerHTML = `<div class="split-diff-wrapper">${rowsHtml}</div>`;
+    this.bindDiffExpansionEvents(container, diffState);
+  }
+
+  bindDiffExpansionEvents(container, diffState) {
+    const tooltip = this.dom.diffTooltip || document.getElementById('diffTooltip');
+
+    container.querySelectorAll('.diff-hunk-expand-btn').forEach(btn => {
+      btn.addEventListener('mouseenter', () => {
+        if (!tooltip) return;
+        const tipText = btn.getAttribute('data-tooltip') || btn.getAttribute('aria-label');
+        if (!tipText) return;
+
+        tooltip.textContent = tipText;
+        tooltip.style.display = 'block';
+
+        const rect = btn.getBoundingClientRect();
+        const tooltipW = tooltip.offsetWidth;
+        const tooltipH = tooltip.offsetHeight;
+
+        let left = rect.left + rect.width / 2 - tooltipW / 2;
+        left = Math.max(8, Math.min(window.innerWidth - tooltipW - 8, left));
+
+        if (rect.bottom + tooltipH + 10 > window.innerHeight) {
+          tooltip.style.top = `${rect.top - tooltipH - 6}px`;
+          tooltip.classList.add('tooltip-top');
+        } else {
+          tooltip.style.top = `${rect.bottom + 6}px`;
+          tooltip.classList.remove('tooltip-top');
+        }
+        tooltip.style.left = `${left}px`;
+      });
+
+      btn.addEventListener('mouseleave', () => {
+        if (tooltip) tooltip.style.display = 'none';
+      });
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (tooltip) tooltip.style.display = 'none';
+        const action = btn.getAttribute('data-action');
+        const hunkIdx = parseInt(btn.getAttribute('data-hunk'), 10);
+        this.expandHunk(diffState, hunkIdx, action, container);
+      });
+    });
   }
 
   clearDiff() {
@@ -2335,7 +2878,12 @@ class GitGui {
         this.dom.historyViewContainer.style.setProperty('display', 'none', 'important');
       }
 
-      if (this.dom.diffViewport) this.dom.diffViewport.style.setProperty('display', 'block', 'important');
+      if (this.dom.changesDiffContainer) {
+        this.dom.changesDiffContainer.style.setProperty('display', 'flex', 'important');
+        this.dom.changesDiffContainer.style.setProperty('flex-direction', 'column', 'important');
+      } else if (this.dom.diffViewport) {
+        this.dom.diffViewport.style.setProperty('display', 'block', 'important');
+      }
       if (this.dom.commitInspector) this.dom.commitInspector.style.setProperty('display', 'none', 'important');
       if (this.dom.historyViewport) this.dom.historyViewport.style.setProperty('display', 'none', 'important');
 
@@ -2352,6 +2900,9 @@ class GitGui {
         this.dom.historyViewContainer.style.setProperty('flex-direction', 'column', 'important');
       }
 
+      if (this.dom.changesDiffContainer) {
+        this.dom.changesDiffContainer.style.setProperty('display', 'none', 'important');
+      }
       if (this.dom.diffViewport) this.dom.diffViewport.style.setProperty('display', 'none', 'important');
       if (this.dom.commitInspector) {
         this.dom.commitInspector.style.setProperty('display', 'flex', 'important');
@@ -2394,6 +2945,351 @@ class GitGui {
     }
   }
 
+  setHistoryViewMode(mode) {
+    this.historyViewMode = mode;
+    localStorage.setItem('gitflow_history_view_mode', mode);
+    this.updateHistoryViewToggleUI();
+    this.renderHistoryList();
+  }
+
+  updateHistoryViewToggleUI() {
+    if (this.dom.btnHistoryViewGraph) {
+      this.dom.btnHistoryViewGraph.classList.toggle('active', this.historyViewMode === 'graph');
+    }
+    if (this.dom.btnHistoryViewList) {
+      this.dom.btnHistoryViewList.classList.toggle('active', this.historyViewMode === 'list');
+    }
+  }
+
+  calculateGraphLanes(commits) {
+    const lanes = []; // stores current branch parent tracking hash for each lane index
+    const rows = [];
+
+    for (let i = 0; i < commits.length; i++) {
+      const c = commits[i];
+      const hash = c.hash;
+      const shortHash = c.short_hash || hash.substring(0, 7);
+
+      // Find if an active lane was expecting this commit
+      let laneIdx = lanes.findIndex(h => h && (h === hash || h === shortHash || hash.startsWith(h) || h.startsWith(hash)));
+      if (laneIdx === -1) {
+        // Find first empty slot or push to end
+        laneIdx = lanes.findIndex(h => h === null);
+        if (laneIdx === -1) {
+          laneIdx = lanes.length;
+          lanes.push(hash);
+        } else {
+          lanes[laneIdx] = hash;
+        }
+      }
+
+      const prevLanes = [...lanes];
+      const parents = c.parents || [];
+
+      if (parents.length > 0) {
+        const p0 = parents[0];
+        const existingLane = lanes.findIndex((h, idx) => idx !== laneIdx && h && (h === p0 || p0.startsWith(h) || h.startsWith(p0)));
+        if (existingLane !== -1) {
+          // Lane merges into existingLane - terminate lane so it does not ghost
+          lanes[laneIdx] = null;
+        } else {
+          lanes[laneIdx] = p0;
+        }
+
+        // Secondary parents (merges) get allocated to lanes
+        for (let pIdx = 1; pIdx < parents.length; pIdx++) {
+          const pHash = parents[pIdx];
+          let pLane = lanes.findIndex(h => h && (h === pHash || pHash.startsWith(h) || h.startsWith(pHash)));
+          if (pLane === -1) {
+            let freeSlot = lanes.findIndex(h => h === null);
+            if (freeSlot === -1) {
+              freeSlot = lanes.length;
+              lanes.push(pHash);
+            } else {
+              lanes[freeSlot] = pHash;
+            }
+          }
+        }
+      } else {
+        // Root commit terminates this lane
+        lanes[laneIdx] = null;
+      }
+
+      // Clean trailing nulls
+      while (lanes.length > 0 && lanes[lanes.length - 1] === null) {
+        lanes.pop();
+      }
+
+      const nextLanes = [...lanes];
+      rows.push({
+        commit: c,
+        lane: laneIdx,
+        prevLanes: prevLanes,
+        nextLanes: nextLanes
+      });
+    }
+
+    let maxLanes = 1;
+    rows.forEach(r => {
+      maxLanes = Math.max(maxLanes, r.prevLanes.length, r.nextLanes.length, r.lane + 1);
+    });
+
+    return { rows, maxLanes };
+  }
+
+  showGraphTooltip(e, action, branch, detail, meta) {
+    if (!this.dom.graphTooltip) return;
+    const tooltip = this.dom.graphTooltip;
+    tooltip.innerHTML = `
+      <div class="tooltip-action">${action}</div>
+      ${branch ? `<div style="font-weight: 600; color: #fff; margin-bottom: 2px;">${branch}</div>` : ''}
+      ${detail ? `<div class="tooltip-detail mb-1">${detail}</div>` : ''}
+      ${meta ? `<div style="font-size: 10px; color: #7d8590;">${meta}</div>` : ''}
+    `;
+    tooltip.style.display = 'block';
+    this.updateGraphTooltipPos(e);
+  }
+
+  updateGraphTooltipPos(e) {
+    if (!this.dom.graphTooltip) return;
+    const tooltip = this.dom.graphTooltip;
+    const offset = 14;
+    let left = e.clientX + offset;
+    let top = e.clientY + offset;
+
+    const rect = tooltip.getBoundingClientRect();
+    if (left + rect.width > window.innerWidth - 10) {
+      left = e.clientX - rect.width - offset;
+    }
+    if (top + rect.height > window.innerHeight - 10) {
+      top = e.clientY - rect.height - offset;
+    }
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+  }
+
+  hideGraphTooltip() {
+    if (this.dom.graphTooltip) {
+      this.dom.graphTooltip.style.display = 'none';
+    }
+  }
+
+  renderContinuousGraph(graphData, cards) {
+    if (!this.dom.historyListContainer) return;
+
+    let svg = document.getElementById('historyGraphContinuousCanvas');
+    if (this.historyViewMode !== 'graph') {
+      if (svg) svg.style.display = 'none';
+      return;
+    }
+
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = 'historyGraphContinuousCanvas';
+      svg.setAttribute('class', 'history-graph-canvas-svg');
+      this.dom.historyListContainer.insertBefore(svg, this.dom.historyListContainer.firstChild);
+    }
+    svg.style.display = 'block';
+
+    const commits = this.historyCommits;
+    const branchMap = {};
+    branchMap[0] = 'main';
+
+    commits.forEach(c => {
+      const mergeMatch = c.summary ? c.summary.match(/Merge branch '([^']+)'(?: into ([^']+))?/i) : null;
+      if (mergeMatch && c.parents && c.parents.length > 1) {
+        branchMap[c.parents[1]] = mergeMatch[1];
+      }
+      if (c.refs && c.refs.length > 0) {
+        c.refs.forEach(r => {
+          if (r.type === 'branch' || r.is_head) {
+            branchMap[c.hash] = r.name;
+            branchMap[c.short_hash] = r.name;
+          }
+        });
+      }
+    });
+
+    const nodeY = [];
+    cards.forEach(c => {
+      nodeY.push(c.offsetTop + c.offsetHeight / 2);
+    });
+
+    const lastCard = cards[cards.length - 1];
+    const totalH = lastCard ? (lastCard.offsetTop + lastCard.offsetHeight + 30) : 1000;
+    const W = 14;
+    const X0 = 16;
+    const svgW = 46;
+
+    const LANE_COLORS = [
+      '#388bfd', // blue (main)
+      '#f0883e', // orange (feature 1)
+      '#3fb950', // green (feature 2)
+      '#a371f7', // purple (feature 3)
+      '#56d4dd', // cyan
+      '#db61a2', // pink
+      '#d29922', // gold
+      '#f85149'  // red
+    ];
+    const color = (idx) => LANE_COLORS[idx % LANE_COLORS.length];
+
+    let elements = '';
+
+    for (let i = 0; i < graphData.rows.length; i++) {
+      const row = graphData.rows[i];
+      const y1 = nodeY[i];
+      const y2 = (i + 1 < nodeY.length) ? nodeY[i + 1] : (y1 + 45);
+      const xNode = X0 + row.lane * W;
+      const cNode = color(row.lane);
+
+      // 1. Pass-through lines for other active lanes
+      const laneCount = Math.min(graphData.maxLanes, Math.max(row.prevLanes.length, row.nextLanes.length));
+      for (let j = 0; j < laneCount; j++) {
+        if (j !== row.lane) {
+          const inPrev = row.prevLanes[j] !== null && row.prevLanes[j] !== undefined;
+          const inNext = row.nextLanes[j] !== null && row.nextLanes[j] !== undefined;
+          const xj = X0 + j * W;
+          const cj = color(j);
+          if (inPrev && inNext) {
+            const trackBranch = branchMap[row.prevLanes[j]] || branchMap[j] || (j === 0 ? 'main' : 'feature branch');
+            const action = '| Branch Track';
+            const branchInfo = 'Branch: ' + trackBranch;
+            const detail = 'Continuous branch timeline';
+            elements += `
+              <g class="graph-track-segment" data-action="${this.escapeHtml(action)}" data-branch="${this.escapeHtml(branchInfo)}" data-detail="${this.escapeHtml(detail)}">
+                <line class="visual-line" x1="${xj}" y1="${y1}" x2="${xj}" y2="${y2}" stroke="${cj}" stroke-width="2" />
+              </g>
+            `;
+          }
+        }
+      }
+
+      // 2. Line to next commit (primary parent)
+      const hasBottomLine = row.nextLanes[row.lane] !== null && row.nextLanes[row.lane] !== undefined;
+      if (hasBottomLine) {
+        const lineBranch = branchMap[row.commit.hash] || branchMap[row.lane] || (row.lane === 0 ? 'main' : 'feature branch');
+        const action = '| Branch Line';
+        const branchInfo = 'Branch: ' + lineBranch;
+        const detail = 'Proceeds to parent commit';
+        elements += `
+          <g class="graph-track-segment" data-action="${this.escapeHtml(action)}" data-branch="${this.escapeHtml(branchInfo)}" data-detail="${this.escapeHtml(detail)}">
+            <line class="visual-line" x1="${xNode}" y1="${y1}" x2="${xNode}" y2="${y2}" stroke="${cNode}" stroke-width="2" />
+          </g>
+        `;
+      } else if ((row.commit.parents || []).length > 0) {
+        // Primary parent rejoins another lane
+        const p0 = row.commit.parents[0];
+        const pLane = row.nextLanes.findIndex(h => h && (h === p0 || p0.startsWith(h) || h.startsWith(p0)));
+        if (pLane !== -1 && pLane !== row.lane) {
+          const targetX = X0 + pLane * W;
+          const cy = (y1 + y2) / 2;
+          const mergeBranch = branchMap[row.commit.hash] || branchMap[row.lane] || 'feature branch';
+          const targetBranch = branchMap[p0] || branchMap[pLane] || (pLane === 0 ? 'main' : 'parent branch');
+          const action = '⎇ Branch Merge';
+          const branchInfo = `'${mergeBranch}' merged into '${targetBranch}'`;
+          const detail = 'Branch work merged';
+          elements += `
+            <g class="graph-track-segment" data-action="${this.escapeHtml(action)}" data-branch="${this.escapeHtml(branchInfo)}" data-detail="${this.escapeHtml(detail)}">
+              <path class="visual-line" d="M ${xNode} ${y1} C ${xNode} ${cy}, ${targetX} ${cy}, ${targetX} ${y2}" fill="none" stroke="${cNode}" stroke-width="2" />
+            </g>
+          `;
+        }
+      }
+
+      // 3. Merges branching down (secondary parents)
+      const parents = row.commit.parents || [];
+      if (parents.length > 1) {
+        for (let pIdx = 1; pIdx < parents.length; pIdx++) {
+          const pHash = parents[pIdx];
+          const pLane = row.nextLanes.findIndex(h => h && (h === pHash || pHash.startsWith(h) || h.startsWith(pHash)));
+          if (pLane !== -1) {
+            const targetX = X0 + pLane * W;
+            const cy = (y1 + y2) / 2;
+            const forkBranch = branchMap[pHash] || branchMap[pLane] || 'feature branch';
+            const baseBranch = branchMap[row.commit.hash] || (row.lane === 0 ? 'main' : 'parent branch');
+            const action = '⎇ Branch Fork / Split';
+            const branchInfo = `'${forkBranch}' split from '${baseBranch}'`;
+            const detail = 'Branch created for feature development';
+            elements += `
+              <g class="graph-track-segment" data-action="${this.escapeHtml(action)}" data-branch="${this.escapeHtml(branchInfo)}" data-detail="${this.escapeHtml(detail)}">
+                <path class="visual-line" d="M ${xNode} ${y1} C ${xNode} ${cy}, ${targetX} ${cy}, ${targetX} ${y2}" fill="none" stroke="${color(pLane)}" stroke-width="2" />
+              </g>
+            `;
+          }
+        }
+      }
+
+      // 4. Node circle with rich tooltips
+      const c = row.commit;
+      const isMerge = parents.length > 1;
+      const mergeMatch = c.summary ? c.summary.match(/Merge branch '([^']+)'(?: into ([^']+))?/i) : null;
+      let nodeAction = '';
+      let nodeBranchInfo = '';
+      if (isMerge) {
+        nodeAction = '⎇ Merge Commit';
+        nodeBranchInfo = mergeMatch ? `Merged '${mergeMatch[1]}' into '${mergeMatch[2] || 'main'}'` : `Merged branches into ${branchMap[c.hash] || 'main'}`;
+      } else {
+        nodeAction = '● Commit';
+        const bName = branchMap[c.hash] || branchMap[c.short_hash] || branchMap[row.lane] || (row.lane === 0 ? 'main' : 'feature branch');
+        nodeBranchInfo = 'Branch: ' + bName;
+      }
+      const nodeDetail = `<span class="tooltip-hash">${c.short_hash}</span> ${this.escapeHtml(c.summary || '')}`;
+      const nodeMeta = `${this.escapeHtml(c.author)} • ${this.escapeHtml(c.date_rel || '')}${c.is_unpushed ? ' (Unpushed)' : ''}`;
+
+      elements += `
+        <g class="graph-node-group" data-action="${this.escapeHtml(nodeAction)}" data-branch="${this.escapeHtml(nodeBranchInfo)}" data-detail="${this.escapeHtml(nodeDetail)}" data-meta="${this.escapeHtml(nodeMeta)}" data-hash="${c.hash}">
+      `;
+
+      if (parents.length > 1) {
+        elements += `
+          <circle class="visual-node" cx="${xNode}" cy="${y1}" r="5" fill="${cNode}" stroke="var(--bg-secondary)" stroke-width="1.5" />
+          <circle cx="${xNode}" cy="${y1}" r="2" fill="var(--bg-secondary)" />
+        `;
+      } else if (c.is_unpushed) {
+        elements += `<circle class="visual-node" cx="${xNode}" cy="${y1}" r="4.5" fill="#388bfd" stroke="#ffffff" stroke-width="2" />`;
+      } else {
+        elements += `<circle class="visual-node" cx="${xNode}" cy="${y1}" r="4" fill="var(--bg-secondary)" stroke="${cNode}" stroke-width="2" />`;
+      }
+      elements += `</g>`;
+    }
+
+    svg.setAttribute('width', `${svgW}`);
+    svg.setAttribute('height', `${totalH}`);
+    svg.style.width = `${svgW}px`;
+    svg.style.height = `${totalH}px`;
+    svg.innerHTML = elements;
+
+    // Attach interactive tooltip and click event handlers
+    svg.onmouseover = (e) => {
+      const target = e.target.closest('.graph-node-group, .graph-track-segment');
+      if (!target || !this.dom.graphTooltip) return;
+      const action = target.getAttribute('data-action') || '';
+      const branch = target.getAttribute('data-branch') || '';
+      const detail = target.getAttribute('data-detail') || '';
+      const meta = target.getAttribute('data-meta') || '';
+      this.showGraphTooltip(e, action, branch, detail, meta);
+    };
+
+    svg.onmousemove = (e) => {
+      this.updateGraphTooltipPos(e);
+    };
+
+    svg.onmouseout = () => {
+      this.hideGraphTooltip();
+    };
+
+    svg.onclick = (e) => {
+      const nodeGroup = e.target.closest('.graph-node-group');
+      if (nodeGroup) {
+        const hash = nodeGroup.getAttribute('data-hash');
+        if (hash) {
+          const commit = this.historyCommits.find(c => c.hash === hash || c.short_hash === hash);
+          if (commit) this.selectCommit(commit);
+        }
+      }
+    };
+  }
+
   renderHistoryList() {
     if (!this.dom.historyListContainer) return;
 
@@ -2405,22 +3301,38 @@ class GitGui {
         (c.author && c.author.toLowerCase().includes(q)) ||
         (c.hash && c.hash.toLowerCase().includes(q)) ||
         (c.short_hash && c.short_hash.toLowerCase().includes(q)) ||
-        (c.body && c.body.toLowerCase().includes(q))
+        (c.body && c.body.toLowerCase().includes(q)) ||
+        (c.refs && c.refs.some(r => r.name && r.name.toLowerCase().includes(q)))
       );
     }
 
     if (filtered.length === 0) {
       this.dom.historyListContainer.innerHTML = '<div class="p-3 text-muted text-center">No matching commits.</div>';
+      const svg = document.getElementById('historyGraphContinuousCanvas');
+      if (svg) svg.style.display = 'none';
       return;
     }
 
+    // Sync button states
+    this.updateHistoryViewToggleUI();
+
     this.dom.historyListContainer.innerHTML = '';
-    filtered.forEach(c => {
+
+    const isGraphMode = this.historyViewMode === 'graph';
+    let graphData = null;
+    if (isGraphMode) {
+      graphData = this.calculateGraphLanes(filtered);
+    }
+
+    const cards = [];
+    for (let i = 0; i < filtered.length; i++) {
+      const c = filtered[i];
       const card = document.createElement('div');
-      card.className = 'history-card';
+      card.className = isGraphMode ? 'history-card graph-mode' : 'history-card';
       if (this.selectedCommit && this.selectedCommit.hash === c.hash) {
         card.classList.add('selected');
       }
+      card.dataset.hash = c.hash;
 
       const initial = (c.author ? c.author.charAt(0).toUpperCase() : '?');
       const authorText = c.co_authors && c.co_authors.length > 0
@@ -2431,9 +3343,33 @@ class GitGui {
         ? `<span class="unpushed-badge" title="Unpushed commit (ahead of remote)">↑</span>`
         : '';
 
+      // Badges
+      let badgesHtml = '';
+      if (c.refs && c.refs.length > 0) {
+        badgesHtml = '<div class="graph-badges-row">';
+        c.refs.forEach(ref => {
+          let bClass = 'graph-badge-branch';
+          let icon = `<svg class="octicon" width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Z"></path></svg>`;
+          if (ref.is_head) {
+            bClass = 'graph-badge-head';
+          } else if (ref.type === 'remote') {
+            bClass = 'graph-badge-remote';
+            icon = `<svg class="octicon" width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM1.5 8a6.5 6.5 0 1 1 13 0 6.5 6.5 0 0 1-13 0Z"></path></svg>`;
+          } else if (ref.type === 'tag') {
+            bClass = 'graph-badge-tag';
+            icon = `<svg class="octicon" width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>`;
+          }
+          badgesHtml += `<span class="graph-badge ${bClass}" title="${this.escapeHtml(ref.name)}">${icon} ${this.escapeHtml(ref.name)}</span>`;
+        });
+        badgesHtml += '</div>';
+      }
+
       card.innerHTML = `
         <div class="history-card-header">
-          <div class="history-card-title">${this.escapeHtml(c.summary || 'No commit message')}</div>
+          <div style="min-width: 0; flex: 1;">
+            ${badgesHtml}
+            <div class="history-card-title">${this.escapeHtml(c.summary || 'No commit message')}</div>
+          </div>
           ${unpushedHtml}
         </div>
         <div class="history-card-meta">
@@ -2441,7 +3377,10 @@ class GitGui {
             <span class="history-card-avatar">${this.escapeHtml(initial)}</span>
             <span class="history-card-authors" title="${this.escapeHtml(authorText)}">${this.escapeHtml(authorText)}</span>
           </div>
-          <div class="text-nowrap">${this.escapeHtml(c.date_rel || '')}</div>
+          <div class="d-flex align-items-center gap-1">
+            <span class="history-short-hash">${this.escapeHtml(c.short_hash || '')}</span>
+            <span class="text-nowrap">${this.escapeHtml(c.date_rel || '')}</span>
+          </div>
         </div>
       `;
 
@@ -2450,7 +3389,17 @@ class GitGui {
       });
 
       this.dom.historyListContainer.appendChild(card);
-    });
+      cards.push(card);
+    }
+
+    if (isGraphMode && graphData) {
+      requestAnimationFrame(() => {
+        this.renderContinuousGraph(graphData, cards);
+      });
+    } else {
+      const svg = document.getElementById('historyGraphContinuousCanvas');
+      if (svg) svg.style.display = 'none';
+    }
   }
 
   async selectCommit(commit) {
@@ -2601,6 +3550,7 @@ class GitGui {
     try {
       const res = await fetch(`/api/commit-diff?path=${encodeURIComponent(this.currentRepo)}&hash=${encodeURIComponent(hash)}&file=${encodeURIComponent(file.path)}&hide_whitespace=${this.diffOptions.hideWhitespace}`);
       const data = await res.json();
+    this.currentInspectorDiffData = data;
       this.renderDiff(data, file.path, this.dom.inspectorDiffContent);
     } catch (err) {
       if (this.dom.inspectorDiffContent) {

@@ -418,10 +418,29 @@ if ($uri === '/api/diff' && $method === 'GET') {
         }
     }
 
+    $fileContent = null;
+    if (!$isBinary) {
+        if ($staged) {
+            $showCmd = "git show :" . $safeFile;
+            $showRes = runCommand($showCmd, $repoPath);
+            if ($showRes['exit_code'] === 0 && strlen($showRes['output']) < 10 * 1024 * 1024) {
+                $fileContent = $showRes['output'];
+            }
+        } else {
+            if (file_exists($fullPath) && is_file($fullPath) && filesize($fullPath) < 10 * 1024 * 1024) {
+                $raw = @file_get_contents($fullPath);
+                if ($raw !== false) {
+                    $fileContent = $raw;
+                }
+            }
+        }
+    }
+
     jsonResponse([
         'file' => $file,
         'staged' => $staged,
         'diff' => $diffText,
+        'file_content' => $fileContent,
         'is_binary' => $isBinary,
         'is_image' => $isImage,
         'image_url' => $imageBase64,
@@ -1100,9 +1119,20 @@ if ($uri === '/api/commit-diff' && $method === 'GET') {
     }
 
     $diffRes = runCommand($cmd, $repoPath);
+    $fileContent = null;
+
+    if (!empty($file) && $diffRes['exit_code'] === 0) {
+        $safeFile = escapeshellarg($file);
+        $showCmd = "git show {$safeHash}:{$safeFile}";
+        $showRes = runCommand($showCmd, $repoPath);
+        if ($showRes['exit_code'] === 0 && strlen($showRes['output']) < 10 * 1024 * 1024) {
+            $fileContent = $showRes['output'];
+        }
+    }
 
     jsonResponse([
         'diff' => $diffRes['output'],
+        'file_content' => $fileContent,
         'exit_code' => $diffRes['exit_code']
     ]);
 }

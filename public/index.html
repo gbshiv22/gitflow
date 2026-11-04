@@ -399,6 +399,10 @@
           </div>
         </div>
         <div class="history-list-container" id="historyListContainer"></div>
+        <!-- Graph Hover Tooltip -->
+        <div id="graphTooltip" class="graph-floating-tooltip" style="display: none;"></div>
+        <!-- Diff Hover Tooltip -->
+        <div id="diffTooltip" class="diff-floating-tooltip" style="display: none;"></div>
       </div>
     </aside>
 
@@ -412,8 +416,9 @@
         <button class="tab-btn" id="tabBtnHistory">History (Commit Log)</button>
       </div>
 
-      <!-- Diff Viewport (for Changes mode) -->
-      <div class="diff-viewport" id="diffViewport">
+      <!-- Changes Diff Container (for Changes mode, fixed header + scrollable viewport) -->
+      <div class="changes-diff-container" id="changesDiffContainer">
+        <!-- Diff File Header (Fixed bar at top of preview window) -->
         <div class="diff-file-header" id="diffFileHeader" style="display:none;">
           <div class="d-flex align-items-center gap-2">
             <span id="diffHeaderFileName" class="fw-semibold text-white">README.md</span>
@@ -425,6 +430,9 @@
             <button class="btn btn-sm btn-outline-secondary py-0 px-2 d-flex align-items-center gap-1" id="btnDiffOptions" title="Diff Options" style="font-size: 11px; height: 24px;">
               <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"></path><path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"></path></svg>
               <svg class="octicon" width="8" height="8" viewBox="0 0 16 16" fill="currentColor"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"></path></svg>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2 d-flex align-items-center" id="btnDiffExpandAll" title="Expand whole file (toggle)" style="font-size: 11px; height: 24px;">
+              <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="m8.177.677 2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25a.75.75 0 0 1-1.5 0V4H5.104a.25.25 0 0 1-.177-.427L7.823.677a.25.25 0 0 1 .354 0ZM7.25 10.75a.75.75 0 0 1 1.5 0V12h2.146a.25.25 0 0 1 .177.427l-2.896 2.896a.25.25 0 0 1-.354 0l-2.896-2.896A.25.25 0 0 1 5.104 12H7.25v-1.25Zm-5-2a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"></path></svg>
             </button>
 
             <!-- Diff Options Popover (GitHub Desktop Experience) -->
@@ -464,10 +472,14 @@
             </div>
           </div>
         </div>
-        <div class="p-4 text-center text-muted" id="diffEmptyState">
-          Select a file on the left to preview its diff.
+
+        <!-- Diff Viewport (Scrollable diff content) -->
+        <div class="diff-viewport" id="diffViewport">
+          <div class="p-4 text-center text-muted" id="diffEmptyState">
+            Select a file on the left to preview its diff.
+          </div>
+          <div id="diffContent" style="display:none;"></div>
         </div>
-        <div id="diffContent" style="display:none;"></div>
       </div>
 
       <!-- Commit Inspector (for History mode, matching GitHub Desktop) -->
@@ -529,6 +541,9 @@
                 </div>
                 <div class="d-flex align-items-center gap-1">
                   <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnInspectorOpenVSCode" style="font-size: 11px; height: 24px;">Open in VS Code</button>
+                  <button class="btn btn-sm btn-outline-secondary py-0 px-2 d-flex align-items-center" id="btnInspectorDiffExpandAll" title="Expand whole file (toggle)" style="font-size: 11px; height: 24px;">
+                    <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="m8.177.677 2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25a.75.75 0 0 1-1.5 0V4H5.104a.25.25 0 0 1-.177-.427L7.823.677a.25.25 0 0 1 .354 0ZM7.25 10.75a.75.75 0 0 1 1.5 0V12h2.146a.25.25 0 0 1 .177.427l-2.896 2.896a.25.25 0 0 1-.354 0l-2.896-2.896A.25.25 0 0 1 5.104 12H7.25v-1.25Zm-5-2a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"></path></svg>
+                  </button>
                 </div>
               </div>
               <div class="diff-viewport" id="inspectorDiffViewport" style="padding: 0;">
