@@ -4,6 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -17,7 +19,7 @@ namespace GitFlowDesktop
         private static string _runtimeDir = null;
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -28,19 +30,35 @@ namespace GitFlowDesktop
             try
             {
                 // 1. Determine runtime directory:
-                // Priority A: Dev mode in current directory (e.g., running from project root)
+                // Check if explicit dev mode requested via --dev argument
+                bool forceDevMode = false;
+                if (args != null)
+                {
+                    foreach (string arg in args)
+                    {
+                        if (arg.Equals("--dev", StringComparison.OrdinalIgnoreCase))
+                        {
+                            forceDevMode = true;
+                            break;
+                        }
+                    }
+                }
+
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
                 string parentDir = Directory.GetParent(baseDir) != null ? Directory.GetParent(baseDir).FullName.TrimEnd('\\') : null;
 
-                bool isDevCurrent = File.Exists(Path.Combine(baseDir, "server.php")) &&
+                bool isDevCurrent = forceDevMode &&
+                                    File.Exists(Path.Combine(baseDir, "server.php")) &&
                                     Directory.Exists(Path.Combine(baseDir, "public")) &&
                                     (File.Exists(Path.Combine(baseDir, "bin", "php", "php.exe")) || File.Exists(Path.Combine(baseDir, "bin", "php.exe")));
 
-                // Priority B: Dev mode when executable is run from dist\ folder inside the project
-                bool isDevParent = parentDir != null &&
+                bool isDevParent = forceDevMode && parentDir != null &&
                                    File.Exists(Path.Combine(parentDir, "server.php")) &&
                                    Directory.Exists(Path.Combine(parentDir, "public")) &&
                                    (File.Exists(Path.Combine(parentDir, "bin", "php", "php.exe")) || File.Exists(Path.Combine(parentDir, "bin", "php.exe")));
+
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string appDir = Path.Combine(localAppData, "GitFlowDesktop");
 
                 if (isDevCurrent)
                 {
@@ -52,12 +70,11 @@ namespace GitFlowDesktop
                 }
                 else
                 {
-                    // Priority C: Standalone mode on another PC or outside source repository.
-                    // Extract embedded PHP runtime and code to %LOCALAPPDATA%\GitFlowDesktop\runtime
-                    string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                    string appDir = Path.Combine(localAppData, "GitFlowDesktop");
+                    // Isolated Standalone Mode:
+                    // Extract embedded PHP runtime and server files into %LOCALAPPDATA%\GitFlowDesktop\runtime.
+                    // This guarantees that switching branches in any repository (including gitflow-hub_4 itself)
+                    // will NEVER modify, lock, or delete the running application server files!
                     _runtimeDir = Path.Combine(appDir, "runtime");
-
                     EnsureRuntimeExtracted(_runtimeDir);
                 }
 
@@ -97,7 +114,7 @@ namespace GitFlowDesktop
                 StartPhpBackend(phpPath, _runtimeDir, publicDir, serverScript);
 
                 // 6. Wait for PHP web server socket
-                bool serverReady = WaitForPort(Host, Port, 6000);
+                bool serverReady = WaitForPort(Host, Port, 8000);
                 if (!serverReady)
                 {
                     MessageBox.Show(
@@ -108,9 +125,15 @@ namespace GitFlowDesktop
                     );
                 }
 
-                // 7. Launch Microsoft Edge in native App Mode
+                // 7. Launch Microsoft Edge in native standalone App Mode
                 string appUrl = string.Format("http://{0}:{1}", Host, Port);
                 string edgeArgs = string.Format("--app=\"{0}\" --window-size=1280,820", appUrl);
+
+                string hbFile = Path.Combine(Path.GetTempPath(), "gitflow_hb.tmp");
+                if (File.Exists(hbFile))
+                {
+                    try { File.Delete(hbFile); } catch { }
+                }
 
                 ProcessStartInfo edgePsi = new ProcessStartInfo
                 {
@@ -119,14 +142,13 @@ namespace GitFlowDesktop
                     UseShellExecute = false
                 };
 
-                using (Process edgeProcess = Process.Start(edgePsi))
-                {
-                    if (edgeProcess != null)
-                    {
-                        // Wait until the Edge application window is closed by the user
-                        edgeProcess.WaitForExit();
-                    }
-                }
+                Process.Start(edgePsi);
+
+                // 8. Robust Lifetime Monitoring:
+                // Edge delegates to the system browser and its starter process exits immediately.
+                // We monitor the actual top-level GitFlow Desktop window and browser heartbeat,
+                // keeping the PHP backend running continuously until the window is truly closed!
+                WaitForAppExit(hbFile);
             }
             catch (Exception ex)
             {
@@ -140,6 +162,97 @@ namespace GitFlowDesktop
             finally
             {
                 TerminateBackend();
+            }
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc enumProc, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+        private static IntPtr FindGitFlowWindow()
+        {
+            IntPtr found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+            {
+                if (IsWindowVisible(hWnd))
+                {
+                    StringBuilder sb = new StringBuilder(256);
+                    GetWindowText(hWnd, sb, 256);
+                    string title = sb.ToString();
+                    if (!string.IsNullOrEmpty(title) &&
+                        (title.IndexOf("GitFlow Desktop", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         title.IndexOf("127.0.0.1:8089", StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        found = hWnd;
+                        return false;
+                    }
+                }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        private static void WaitForAppExit(string heartbeatFile)
+        {
+            // Initial grace period: wait up to 15 seconds for the window to appear or the first heartbeat
+            IntPtr appWindow = IntPtr.Zero;
+            int startupWaited = 0;
+            while (startupWaited < 15000)
+            {
+                Thread.Sleep(300);
+                startupWaited += 300;
+
+                appWindow = FindGitFlowWindow();
+                if (appWindow != IntPtr.Zero || File.Exists(heartbeatFile))
+                {
+                    break;
+                }
+            }
+
+            // Main monitoring loop
+            while (true)
+            {
+                Thread.Sleep(1000);
+
+                if (appWindow != IntPtr.Zero)
+                {
+                    if (!IsWindow(appWindow))
+                    {
+                        // Window was closed by user
+                        break;
+                    }
+                }
+                else
+                {
+                    appWindow = FindGitFlowWindow();
+                }
+
+                // If heartbeat file exists, check freshness (fail-safe for when window title is altered)
+                if (File.Exists(heartbeatFile))
+                {
+                    try
+                    {
+                        TimeSpan age = DateTime.UtcNow - File.GetLastWriteTimeUtc(heartbeatFile);
+                        if (age.TotalSeconds > 7)
+                        {
+                            // Heartbeat stopped: app window closed
+                            break;
+                        }
+                    }
+                    catch { }
+                }
             }
         }
 

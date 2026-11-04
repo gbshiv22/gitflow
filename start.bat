@@ -48,9 +48,9 @@ if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
 )
 
 if defined EDGE_EXE (
-    start "" "%EDGE_EXE%" --app=http://127.0.0.1:%PORT% --window-size=1280,820
+    start "" "%EDGE_EXE%" --app=http://127.0.0.1:%PORT% --window-size=1280,820 --user-data-dir="%LOCALAPPDATA%\GitFlowDesktop\EdgeProfile" --no-first-run
 ) else (
-    start msedge.exe --app=http://127.0.0.1:%PORT% 2>nul || start http://127.0.0.1:%PORT%
+    start msedge.exe --app=http://127.0.0.1:%PORT% --user-data-dir="%LOCALAPPDATA%\GitFlowDesktop\EdgeProfile" --no-first-run 2>nul || start http://127.0.0.1:%PORT%
 )
 
 echo [*] GitFlow Desktop active.

@@ -6,7 +6,105 @@
   <title>GitFlow Desktop</title>
   <link rel="stylesheet" href="css/bootstrap.min.css">
   <link rel="stylesheet" href="css/xterm.min.css">
-  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/app.css?v=2.2">
+  <style>
+    /* Mode Switcher Tabs (Changes / History - GitHub Desktop match) */
+    .sidebar-mode-tabs {
+      display: flex !important;
+      align-items: stretch !important;
+      background-color: var(--bg-secondary) !important;
+      border-bottom: 1px solid var(--border-color) !important;
+      height: 38px !important;
+      min-height: 38px !important;
+      flex-shrink: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      width: 100% !important;
+    }
+    button.sidebar-mode-tab {
+      flex: 1 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: transparent !important;
+      background-color: transparent !important;
+      border: none !important;
+      border-bottom: 2px solid transparent !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+      padding: 0 16px !important;
+      margin: 0 !important;
+      font-size: 12.5px !important;
+      font-weight: 600 !important;
+      color: var(--text-muted) !important;
+      cursor: pointer !important;
+      transition: all 0.15s ease !important;
+      height: 100% !important;
+      user-select: none !important;
+      text-decoration: none !important;
+    }
+    button.sidebar-mode-tab:hover {
+      color: var(--text-main) !important;
+      background-color: rgba(255, 255, 255, 0.04) !important;
+    }
+    button.sidebar-mode-tab.active {
+      color: #ffffff !important;
+      border-bottom: 2px solid #f78166 !important;
+      background-color: rgba(255, 255, 255, 0.02) !important;
+    }
+    [data-theme="light"] button.sidebar-mode-tab.active {
+      color: #1f2328 !important;
+      border-bottom: 2px solid #fd8c73 !important;
+    }
+    .left-pane {
+      width: var(--sidebar-width, 320px) !important;
+      min-width: 200px !important;
+      max-width: 800px !important;
+      flex-shrink: 0 !important;
+      height: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+      background-color: var(--bg-secondary) !important;
+      border-right: 1px solid var(--border-color) !important;
+    }
+    .sidebar-view-container {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+    .commit-inspector {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background-color: var(--bg-primary);
+    }
+    .commit-inspector-content {
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 !important;
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+    }
+    .commit-inspector-workspace {
+      display: flex !important;
+      flex-direction: row !important;
+      flex: 1 !important;
+      min-height: 0 !important;
+      width: 100% !important;
+      overflow: hidden !important;
+    }
+  </style>
 </head>
 <body>
 
@@ -17,7 +115,7 @@
         <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
           <path fill-rule="evenodd" d="M11.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122V6A2.5 2.5 0 0110 8.5H6a1 1 0 00-1 1v1.128a2.251 2.251 0 11-1.5 0V5.372a2.25 2.25 0 111.5 0v1.836A2.492 2.492 0 016 7h4a1 1 0 001-1v-.628A2.25 2.25 0 019.5 3.25zM4.25 12a.75.75 0 100 1.5.75.75 0 000-1.5zM3.5 3.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0z"></path>
         </svg>
-        GitFlow
+        <span class="brand-text">GitFlow</span>
       </div>
 
       <!-- Current Repository Selector -->
@@ -32,7 +130,7 @@
           <li><h6 class="dropdown-header">Current Repository</h6></li>
           <li><a class="dropdown-item active" href="#" id="currentRepoPathDisplay">C:\...</a></li>
           <li><hr class="dropdown-divider"></li>
-          <li><a class="dropdown-item" href="#" id="btnOpenLocalRepo">📁 Open Local Repository...</a></li>
+          <li><a class="dropdown-item" href="#" id="btnOpenLocalRepo"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"></path></svg> Open Local Repository...</a></li>
         </ul>
       </div>
 
@@ -45,14 +143,14 @@
           <span id="currentBranchName">main</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-dark" id="branchListMenu" style="font-size: 12px; min-width: 220px; max-height: 350px; overflow-y: auto;">
-          <li><a class="dropdown-item text-primary" href="#" id="btnNewBranchModal">➕ New Branch...</a></li>
+          <li><a class="dropdown-item text-primary" href="#" id="btnNewBranchModal"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z"></path></svg> New Branch...</a></li>
           <li><hr class="dropdown-divider"></li>
           <div id="branchListItems"></div>
         </ul>
       </div>
 
       <!-- Refresh Status Button -->
-      <button class="topbar-btn" id="btnRefreshStatus" title="Refresh Git Status (F5)">
+      <button class="topbar-btn btn-icon-only" id="btnRefreshStatus" title="Refresh Git Status (F5)">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path fill-rule="evenodd" d="M8 3a5 5 0 104.546 2.914.5.5 0 01.908-.417A6 6 0 118 2v1z"></path>
           <path d="M8 4.466V.534a.25.25 0 01.41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 018 4.466z"></path>
@@ -63,85 +161,401 @@
     <!-- Sync Actions & Drawer Toggles -->
     <div class="topbar-section">
       <button class="topbar-btn" id="btnSyncFetch" title="Fetch origin">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
-          <path fill-rule="evenodd" d="M1 8a7 7 0 1011.75-5.042l1.354-1.354A.5.5 0 0115 2v4.5a.5.5 0 01-.5.5H10a.5.5 0 01-.354-.854l1.412-1.412A5.5 5 0 102.5 8a.75.75 0 01-1.5 0z"></path>
+        <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7 7 0 0 1 1.05 8.84a.75.75 0 0 1 .655-.835Zm11.961-.25a.75.75 0 0 1-.834-.657 5.5 5.5 0 0 0-9.592-2.97l1.204 1.204a.25.25 0 0 1-.177.427H.621a.25.25 0 0 1-.25-.25V1.863a.25.25 0 0 1 .427-.177l1.38 1.38A7 7 0 0 1 14.32 7.098a.75.75 0 0 1-.654.837Z"></path>
         </svg>
-        Fetch origin
+        <span class="btn-label">Fetch origin</span>
       </button>
 
       <button class="topbar-btn" id="btnSyncPull" title="Pull commits">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06 0L4.22 5.28a.75.75 0 011.06-1.06L8 6.94l2.72-2.72a.75.75 0 011.06 0z"></path>
         </svg>
-        Pull <span class="badge bg-secondary" id="behindCountBadge" style="display:none;">0</span>
+        <span class="btn-label">Pull</span> <span class="badge bg-secondary" id="behindCountBadge" style="display:none;">0</span>
       </button>
 
       <button class="topbar-btn" id="btnSyncPush" title="Push commits">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path fill-rule="evenodd" d="M2.22 11.78a.75.75 0 010-1.06l4.25-4.25a.75.75 0 011.06 0l4.25 4.25a.75.75 0 01-1.06 1.06L8 9.06l-2.72 2.72a.75.75 0 01-1.06 0z"></path>
         </svg>
-        Push <span class="badge bg-primary" id="aheadCountBadge" style="display:none;">0</span>
+        <span class="btn-label">Push</span> <span class="badge bg-primary" id="aheadCountBadge" style="display:none;">0</span>
       </button>
 
-      <div style="width: 1px; height: 20px; background-color: var(--border-color); margin: 0 4px;"></div>
+      <div class="topbar-divider"></div>
 
       <!-- Drawer Toggles -->
       <button class="topbar-btn" id="btnToggleTerminal" title="Toggle Terminal (Ctrl + \)">
-        💻 Terminal
+        <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.28 7.72a.75.75 0 0 1 0 1.06l-2.5 2.5a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8.5 3.72 6.78a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm1.47 3.53h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1 0-1.5Z"></path></svg> <span class="btn-label">Terminal</span>
       </button>
 
       <button class="topbar-btn" id="btnTogglePlayground" title="Toggle Git Learning Lab">
-        🎓 Learning Lab
+        <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.657 1.157a.75.75 0 0 1 .686 0l6.75 3.5a.75.75 0 0 1 0 1.336L13 7.07v3.68a.75.75 0 0 1-.408.667l-4.5 2.25a.75.75 0 0 1-.684 0l-4.5-2.25A.75.75 0 0 1 2.5 10.75V7.07L.907 6.243a.75.75 0 0 1 0-1.336l6.75-3.5ZM8 2.41 2.62 5.2 8 7.99l5.38-2.79L8 2.41Zm-4 6.275V10.2l3.5 1.75 3.5-1.75V8.685L8 10.245 4 8.685Z"></path></svg> <span class="btn-label">Learning Lab</span>
       </button>
+
+      <div class="topbar-divider"></div>
+
+      <!-- Quick Actions -->
+      <button class="topbar-btn" id="btnOpenVSCode" title="Open in VS Code">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M14 3.5a.5.5 0 0 0-.74-.44L8.5 5.94 5.34 3.12a.5.5 0 0 0-.67.03l-2.5 2.5a.5.5 0 0 0 0 .71L4.35 8.5 2.17 10.64a.5.5 0 0 0 0 .71l2.5 2.5a.5.5 0 0 0 .67.03L8.5 11.06l4.76 2.88a.5.5 0 0 0 .74-.44V3.5z"/>
+        </svg>
+        <span class="btn-label">VS Code</span>
+      </button>
+
+      <button class="topbar-btn btn-icon-only" id="btnOpenExplorer" title="Open in Windows Explorer">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M.54 3.87.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.826a2 2 0 0 1-1.991-1.819l-.637-7a2 2 0 0 1 .342-1.31z"/>
+        </svg>
+      </button>
+
+      <div class="topbar-divider"></div>
+
+      <!-- Theme Switcher Button -->
+      <button class="topbar-btn btn-icon-only" id="btnToggleTheme" title="Toggle Theme (Dark / Light)">
+        <span id="themeToggleIcon" class="d-inline-flex align-items-center justify-content-center">
+          <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"></path>
+          </svg>
+        </span>
+      </button>
+
+      <!-- Settings Button -->
+      <button class="topbar-btn btn-icon-only" id="btnOpenSettings" title="Options / Preferences (Ctrl + ,)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/>
+          <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"/>
+        </svg>
+      </button>
+
+      <!-- User Profile & Account Dropdown -->
+      <div class="dropdown">
+        <button class="topbar-btn dropdown-toggle" id="userProfileBtn" title="Git Author & GitHub Profile">
+          <span id="userAvatarContainer">
+            <span class="user-avatar-circle" id="topbarAvatarInitial">?</span>
+          </span>
+          <span id="topbarUserName" style="max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Profile</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end" id="userProfileMenu" style="width: 270px;">
+          <div class="profile-card-header">
+            <div id="profileMenuAvatarContainer">
+              <span class="user-avatar-circle" style="width:34px;height:34px;font-size:14px;" id="profileMenuInitial">?</span>
+            </div>
+            <div style="overflow:hidden; flex:1;">
+              <div style="font-weight:600; color:#fff; text-overflow:ellipsis; overflow:hidden;" id="profileMenuName">Git User</div>
+              <div style="font-size:11px; color:var(--text-muted); text-overflow:ellipsis; overflow:hidden;" id="profileMenuEmail">No email</div>
+            </div>
+          </div>
+          <li class="px-3 py-1" style="font-size:11px;" id="profileMenuGitHubStatus">
+            <span class="badge bg-secondary" id="githubStatusBadge">GitHub: Not Connected</span>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="#" id="menuItemAccountTab"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M10.561 8.073a6.005 6.005 0 0 1 3.432 5.142.75.75 0 0 1-1.498.07 4.5 4.5 0 0 0-8.99 0 .75.75 0 0 1-1.498-.07 6.004 6.004 0 0 1 3.431-5.142 3.999 3.999 0 1 1 5.123 0ZM10.5 5a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z"></path></svg> GitHub Account...</a></li>
+          <li><a class="dropdown-item" href="#" id="menuItemGitConfigTab"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg> Git Author Settings...</a></li>
+          <li><a class="dropdown-item" href="#" id="menuItemRepoSettingsTab"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 0 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5v-9Zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 0 1 1-1h8ZM5 12.25v3.25a.25.25 0 0 0 .4.2l1.45-1.087a.25.25 0 0 1 .3 0L8.6 15.7a.25.25 0 0 0 .4-.2v-3.25a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z"></path></svg> Repository Settings...</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item text-primary" href="#" id="menuItemSignIn"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M6.5 5.5a4 4 0 1 1 5.631 3.659l-3.425 3.425a.75.75 0 0 1-.53.22H6.75a.75.75 0 0 1-.75-.75V10.63l-.47-.47a.75.75 0 0 1 0-1.06L6.957 7.68A3.99 3.99 0 0 1 6.5 5.5ZM10.5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"></path></svg> Sign In to GitHub...</a></li>
+          <li><a class="dropdown-item text-danger" href="#" id="menuItemSignOut" style="display:none;"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.75C2 1.784 2.784 1 3.75 1h2.5a.75.75 0 0 1 0 1.5h-2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 2 13.25Zm10.53 4.72-2.22-2.22a.75.75 0 0 0-1.06 1.06l.94.94H6.75a.75.75 0 0 0 0 1.5h3.44l-.94.94a.75.75 0 1 0 1.06 1.06l2.22-2.22a.75.75 0 0 0 0-1.06Z"></path></svg> Sign Out of GitHub</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="#" id="menuItemAllSettings"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"></path><path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"></path></svg> Options & Preferences...</a></li>
+        </ul>
+      </div>
     </div>
   </header>
 
   <!-- Main 3-Pane Workspace -->
   <main class="app-workspace" id="appWorkspace">
     
-    <!-- Left Sidebar: Changes & Staging -->
-    <aside class="left-pane">
-      <div class="pane-header">
-        <div class="d-flex align-items-center gap-2">
-          <input type="checkbox" id="masterStageCheckbox" class="form-check-input mt-0" title="Stage / Unstage All">
-          <span style="font-weight: 600;">Changes (<span id="changesCount">0</span>)</span>
+    <!-- Left Sidebar: Changes & Staging / History -->
+    <aside class="left-pane" id="leftPane">
+      <!-- Mode Tabs (GitHub Desktop Style: Changes / History) -->
+      <div class="sidebar-mode-tabs" id="sidebarModeTabs">
+        <button class="sidebar-mode-tab active" id="tabModeChanges">Changes</button>
+        <button class="sidebar-mode-tab" id="tabModeHistory">History</button>
+      </div>
+
+      <!-- VIEW 1: Changes (Working Tree) -->
+      <div class="sidebar-view-container" id="changesViewContainer">
+        <div class="pane-header" id="changesHeader">
+          <div class="d-flex align-items-center gap-2">
+            <input type="checkbox" id="masterStageCheckbox" class="form-check-input mt-0" title="Stage / Unstage All">
+            <span style="font-weight: 600;">Changes (<span id="changesCount">0</span>)</span>
+          </div>
+          <div class="d-flex align-items-center gap-1">
+            <small class="text-muted" id="statusSummaryText">Clean</small>
+            <button class="topbar-btn py-0 px-2" id="btnChangesHeaderMenu" title="Changes options" style="font-size: 11px; height: 24px; line-height: 22px;">
+              <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"></path></svg>
+            </button>
+          </div>
         </div>
-        <small class="text-muted" id="statusSummaryText">Clean</small>
+
+        <!-- Changes Filter Bar (GitHub Desktop Experience) -->
+        <div class="changes-filter-bar position-relative" id="changesFilterBar">
+          <button class="filter-dropdown-btn" id="btnFilterOptions" title="Filter options">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.293V13.5a.5.5 0 0 1-.74.439l-2-1A.5.5 0 0 1 7 12.5V8.293L2.628 3.834A.5.5 0 0 1 2.5 3.5v-2z"/>
+            </svg>
+            <svg class="octicon" width="8" height="8" viewBox="0 0 16 16" fill="currentColor"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"></path></svg>
+          </button>
+          <input type="text" class="changes-filter-input" id="fileFilterInput" placeholder="Filter" autocomplete="off" spellcheck="false">
+
+          <!-- Filter Options Popover (GitHub Desktop exact match) -->
+          <div class="filter-options-popover" id="filterOptionsPopover" style="display: none;">
+            <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-secondary">
+              <span class="fw-semibold text-white" style="font-size: 13px;">Filter Options</span>
+              <button type="button" class="topbar-btn py-0 px-1" id="btnCloseFilterOptions" title="Close"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path></svg></button>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input mt-0" type="checkbox" id="chkFilterIncluded">
+              <label class="form-check-label text-light small" for="chkFilterIncluded" style="cursor: pointer;">
+                Included in commit (<span id="countFilterIncluded">0</span>)
+              </label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input mt-0" type="checkbox" id="chkFilterExcluded">
+              <label class="form-check-label text-light small" for="chkFilterExcluded" style="cursor: pointer;">
+                Excluded from commit (<span id="countFilterExcluded">0</span>)
+              </label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input mt-0" type="checkbox" id="chkFilterNew">
+              <label class="form-check-label text-light small" for="chkFilterNew" style="cursor: pointer;">
+                New files (<span id="countFilterNew">0</span>)
+              </label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input mt-0" type="checkbox" id="chkFilterModified">
+              <label class="form-check-label text-light small" for="chkFilterModified" style="cursor: pointer;">
+                Modified files (<span id="countFilterModified">0</span>)
+              </label>
+            </div>
+            <div class="form-check mb-1">
+              <input class="form-check-input mt-0" type="checkbox" id="chkFilterDeleted">
+              <label class="form-check-label text-light small" for="chkFilterDeleted" style="cursor: pointer;">
+                Deleted files (<span id="countFilterDeleted">0</span>)
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Changed Files List -->
+        <div class="file-list-container" id="fileListContainer">
+          <div class="p-3 text-muted text-center" id="emptyStateFiles">No local changes detected.</div>
+        </div>
+
+        <!-- Stashed Changes Notice (GitHub Desktop experience) -->
+        <div id="stashNoticeContainer" class="stash-notice-container" style="display: none;">
+          <div class="stash-notice-content">
+            <div class="stash-notice-title">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M2.5 1.75a.25.25 0 0 1 .25-.25h10.5a.25.25 0 0 1 .25.25v2a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25v-2zM1 3.75C1 2.784 1.784 2 2.75 2h10.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 13.25 8H2.75A1.75 1.75 0 0 1 1 6.25v-2.5zm1.5 5.5a.25.25 0 0 1 .25-.25h10.5a.25.25 0 0 1 .25.25v2a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25v-2zM1 11.25c0-.966.784-1.75 1.75-1.75h10.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25v-2.5z"/>
+              </svg>
+              <span>Stashed Changes</span>
+            </div>
+            <div class="stash-notice-subtitle" id="stashNoticeText">1 stash on this branch</div>
+          </div>
+          <div class="stash-notice-actions">
+            <button class="btn btn-sm btn-outline-primary py-0 px-2" id="btnRestoreStash" style="font-size: 11px;">Restore</button>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnDiscardStash" style="font-size: 11px;">Discard</button>
+          </div>
+        </div>
+
+        <!-- Commit Form Box -->
+        <div class="commit-box">
+          <input type="text" id="commitSummaryInput" class="commit-input" placeholder="Summary (required)" maxlength="120">
+          <textarea id="commitDescInput" class="commit-input" rows="2" placeholder="Description (optional)" style="resize: none;"></textarea>
+          <button id="btnCommit" class="btn-commit" disabled>
+            Commit to <span id="commitBranchBadge">main</span>
+          </button>
+
+          <!-- Last Commit & Undo Bar (GitHub Desktop Experience) -->
+          <div class="last-commit-bar" id="lastCommitBar" style="display: none;">
+            <div class="last-commit-info">
+              <div class="last-commit-time" id="lastCommitTime">Committed just now</div>
+              <div class="last-commit-summary text-truncate" id="lastCommitSummary"></div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 last-commit-undo-btn" id="btnUndoCommit" title="Undo recent commit (git reset --soft HEAD~1)">Undo</button>
+          </div>
+        </div>
       </div>
 
-      <!-- Changed Files List -->
-      <div class="file-list-container" id="fileListContainer">
-        <div class="p-3 text-muted text-center" id="emptyStateFiles">No local changes detected.</div>
-      </div>
-
-      <!-- Commit Form Box -->
-      <div class="commit-box">
-        <input type="text" id="commitSummaryInput" class="commit-input" placeholder="Summary (required)" maxlength="120">
-        <textarea id="commitDescInput" class="commit-input" rows="2" placeholder="Description (optional)" style="resize: none;"></textarea>
-        <button id="btnCommit" class="btn-commit" disabled>
-          Commit to <span id="commitBranchBadge">main</span>
-        </button>
+      <!-- VIEW 2: History (Commit Log) -->
+      <div class="sidebar-view-container" id="historyViewContainer" style="display: none;">
+        <div class="history-search-bar d-flex align-items-center gap-1">
+          <div class="position-relative flex-grow-1 d-flex align-items-center">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" class="text-muted ms-2 position-absolute" style="pointer-events: none;">
+              <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Z"></path>
+            </svg>
+            <input type="text" class="changes-filter-input ps-4" id="historySearchInput" placeholder="Filter commits or search message..." autocomplete="off" spellcheck="false">
+          </div>
+          <div class="history-view-toggle d-flex align-items-center gap-1 me-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 active" id="btnHistoryViewGraph" title="Visual Git Graph View" style="height: 24px; font-size: 11px;">
+              <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Z"></path></svg>
+              Graph
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnHistoryViewList" title="Compact List View" style="height: 24px; font-size: 11px;">
+              <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 3.75C2 3.336 2.336 3 2.75 3h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 3.75Zm0 4.25c0-.414.336-.75.75-.75h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 8Zm0 4.25c0-.414.336-.75.75-.75h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 12.25Z"></path></svg>
+              List
+            </button>
+          </div>
+        </div>
+        <div class="history-list-container" id="historyListContainer"></div>
+        <!-- Graph Hover Tooltip -->
+        <div id="graphTooltip" class="graph-floating-tooltip" style="display: none;"></div>
+        <!-- Diff Hover Tooltip -->
+        <div id="diffTooltip" class="diff-floating-tooltip" style="display: none;"></div>
       </div>
     </aside>
 
-    <!-- Right Pane: Diff Viewer & History -->
+    <!-- Sidebar Resizer Handle (Left-Right Drag) -->
+    <div class="sidebar-resizer" id="sidebarResizer" title="Drag to resize sidebar (double-click to reset)"></div>
+
+    <!-- Right Pane: Diff Viewer & Detailed Commit Inspector -->
     <section class="right-pane">
-      <div class="right-tabs">
+      <div class="right-tabs" style="display: none;">
         <button class="tab-btn active" id="tabBtnDiff">Changes (Diff)</button>
         <button class="tab-btn" id="tabBtnHistory">History (Commit Log)</button>
       </div>
 
-      <!-- Diff Viewport -->
-      <div class="diff-viewport" id="diffViewport">
-        <div class="p-4 text-center text-muted" id="diffEmptyState">
-          Select a file on the left to preview its diff.
+      <!-- Changes Diff Container (for Changes mode, fixed header + scrollable viewport) -->
+      <div class="changes-diff-container" id="changesDiffContainer">
+        <!-- Diff File Header (Fixed bar at top of preview window) -->
+        <div class="diff-file-header" id="diffFileHeader" style="display:none;">
+          <div class="d-flex align-items-center gap-2">
+            <span id="diffHeaderFileName" class="fw-semibold text-white">README.md</span>
+            <span id="diffHeaderStatusBadge" class="file-status-badge status-modified">modified</span>
+          </div>
+          <div class="d-flex align-items-center gap-1 position-relative">
+            <button class="btn btn-sm btn-outline-danger py-0 px-2" id="btnDiffDiscard" style="font-size: 11px; height: 24px;">Discard changes</button>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnDiffOpenVSCode" style="font-size: 11px; height: 24px;">Open in VS Code</button>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2 d-flex align-items-center gap-1" id="btnDiffOptions" title="Diff Options" style="font-size: 11px; height: 24px;">
+              <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"></path><path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"></path></svg>
+              <svg class="octicon" width="8" height="8" viewBox="0 0 16 16" fill="currentColor"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"></path></svg>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2 d-flex align-items-center" id="btnDiffExpandAll" title="Expand whole file (toggle)" style="font-size: 11px; height: 24px;">
+              <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="m8.177.677 2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25a.75.75 0 0 1-1.5 0V4H5.104a.25.25 0 0 1-.177-.427L7.823.677a.25.25 0 0 1 .354 0ZM7.25 10.75a.75.75 0 0 1 1.5 0V12h2.146a.25.25 0 0 1 .177.427l-2.896 2.896a.25.25 0 0 1-.354 0l-2.896-2.896A.25.25 0 0 1 5.104 12H7.25v-1.25Zm-5-2a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"></path></svg>
+            </button>
+
+            <!-- Diff Options Popover (GitHub Desktop Experience) -->
+            <div class="diff-options-popover" id="diffOptionsPopover" style="display: none;">
+              <div class="diff-options-title">Diff Options</div>
+              
+              <!-- Whitespace Section -->
+              <div class="diff-options-section">
+                <div class="diff-options-section-label">Whitespace</div>
+                <div class="form-check">
+                  <input class="form-check-input mt-0" type="checkbox" id="chkHideWhitespace">
+                  <label class="form-check-label text-light" for="chkHideWhitespace" style="cursor: pointer; font-size: 12px;">
+                    Hide whitespace changes
+                  </label>
+                </div>
+                <div class="diff-options-help">
+                  Interacting with individual lines or hunks will be disabled while hiding whitespace.
+                </div>
+              </div>
+
+              <!-- Diff Display Section -->
+              <div class="diff-options-section border-0 mb-0 pb-0">
+                <div class="diff-options-section-label">Diff display</div>
+                <div class="form-check mb-1">
+                  <input class="form-check-input mt-0" type="radio" name="diffDisplayRadio" id="radioDiffUnified" value="unified" checked>
+                  <label class="form-check-label text-light" for="radioDiffUnified" style="cursor: pointer; font-size: 12px;">
+                    Unified
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input mt-0" type="radio" name="diffDisplayRadio" id="radioDiffSplit" value="split">
+                  <label class="form-check-label text-light" for="radioDiffSplit" style="cursor: pointer; font-size: 12px;">
+                    Split
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div id="diffContent" style="display:none;"></div>
+
+        <!-- Diff Viewport (Scrollable diff content) -->
+        <div class="diff-viewport" id="diffViewport">
+          <div class="p-4 text-center text-muted" id="diffEmptyState">
+            Select a file on the left to preview its diff.
+          </div>
+          <div id="diffContent" style="display:none;"></div>
+        </div>
       </div>
 
-      <!-- History Viewport -->
+      <!-- Commit Inspector (for History mode, matching GitHub Desktop) -->
+      <div class="commit-inspector" id="commitInspector" style="display: none;">
+        <!-- Empty State -->
+        <div class="p-4 text-center text-muted" id="inspectorEmptyState" style="display: none;">
+          Select a commit from the history on the left to view its changes.
+        </div>
+
+        <div class="commit-inspector-content" id="inspectorContent">
+          <!-- Commit Header -->
+          <div class="commit-inspector-header">
+            <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
+              <div class="commit-summary-title" id="inspectorSummary">Commit Summary</div>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 commit-hash-pill" id="btnCopyCommitHash" title="Click to copy SHA">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M11.93 8.5a4.002 4.002 0 0 1-7.86 0H.75a.75.75 0 0 1 0-1.5h3.32a4.002 4.002 0 0 1 7.86 0h3.32a.75.75 0 0 1 0 1.5Zm-1.43-.75a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z"></path></svg>
+                  <span id="inspectorShortHash">cceff26</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Commit Description / Body -->
+            <div class="commit-body-text" id="inspectorBody" style="display: none;"></div>
+
+            <!-- Author & Stats Meta Row -->
+            <div class="commit-meta-row d-flex align-items-center justify-content-between mt-2 pt-2 border-top border-secondary">
+              <div class="d-flex align-items-center gap-2">
+                <span class="user-avatar-circle" id="inspectorAvatar" style="width: 20px; height: 20px; font-size: 10px;">?</span>
+                <span id="inspectorAuthors" class="text-light fw-semibold" style="font-size: 12px;">gbshiv22</span>
+                <span class="text-muted" style="font-size: 11px;" id="inspectorDate">• 13 minutes ago</span>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="diff-stat-add" id="inspectorStatAdd">+0</span>
+                <span class="diff-stat-del" id="inspectorStatDel">-0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Commit Inspector Workspace (2 Columns: files list on left, diff on right) -->
+          <div class="commit-inspector-workspace">
+            <!-- Left column: Changed Files in this commit -->
+            <div class="commit-files-sidebar" id="commitFilesSidebar">
+              <div class="commit-files-header">
+                <span class="fw-semibold" id="inspectorFilesCount">0 changed files</span>
+              </div>
+              <div class="commit-files-list" id="inspectorFilesList"></div>
+            </div>
+
+            <!-- Inspector Files Sidebar Resizer Handle -->
+            <div class="sidebar-resizer inspector-resizer" id="inspectorResizer" title="Drag to resize files panel (double-click to reset)"></div>
+
+            <!-- Right column: Unified Diff Viewer for selected file in this commit -->
+            <div class="commit-diff-container">
+              <div class="diff-file-header" id="inspectorDiffFileHeader">
+                <div class="d-flex align-items-center gap-2">
+                  <span id="inspectorDiffFileName" class="fw-semibold text-white">Select a file</span>
+                  <span id="inspectorDiffStatusBadge" class="file-status-badge status-modified" style="display:none;">modified</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                  <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnInspectorOpenVSCode" style="font-size: 11px; height: 24px;">Open in VS Code</button>
+                  <button class="btn btn-sm btn-outline-secondary py-0 px-2 d-flex align-items-center" id="btnInspectorDiffExpandAll" title="Expand whole file (toggle)" style="font-size: 11px; height: 24px;">
+                    <svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="m8.177.677 2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25a.75.75 0 0 1-1.5 0V4H5.104a.25.25 0 0 1-.177-.427L7.823.677a.25.25 0 0 1 .354 0ZM7.25 10.75a.75.75 0 0 1 1.5 0V12h2.146a.25.25 0 0 1 .177.427l-2.896 2.896a.25.25 0 0 1-.354 0l-2.896-2.896A.25.25 0 0 1 5.104 12H7.25v-1.25Zm-5-2a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z"></path></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="diff-viewport" id="inspectorDiffViewport" style="padding: 0;">
+                <div id="inspectorDiffContent"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History Viewport (Legacy fallback container) -->
       <div class="history-viewport" id="historyViewport" style="display: none;">
-        <div id="historyListContainer"></div>
       </div>
     </section>
 
@@ -155,17 +569,17 @@
 
     <div class="drawer-header" id="drawerHeader">
       <div class="drawer-nav">
-        <button class="drawer-tab active" id="drawerTabTerminal">💻 Real Git Terminal</button>
-        <button class="drawer-tab" id="drawerTabPlayground">🎓 Git Learning Lab</button>
+        <button class="drawer-tab active" id="drawerTabTerminal"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.28 7.72a.75.75 0 0 1 0 1.06l-2.5 2.5a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8.5 3.72 6.78a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm1.47 3.53h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1 0-1.5Z"></path></svg> <span class="btn-label">Real Git Terminal</span></button>
+        <button class="drawer-tab" id="drawerTabPlayground"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.657 1.157a.75.75 0 0 1 .686 0l6.75 3.5a.75.75 0 0 1 0 1.336L13 7.07v3.68a.75.75 0 0 1-.408.667l-4.5 2.25a.75.75 0 0 1-.684 0l-4.5-2.25A.75.75 0 0 1 2.5 10.75V7.07L.907 6.243a.75.75 0 0 1 0-1.336l6.75-3.5ZM8 2.41 2.62 5.2 8 7.99l5.38-2.79L8 2.41Zm-4 6.275V10.2l3.5 1.75 3.5-1.75V8.685L8 10.245 4 8.685Z"></path></svg> <span class="btn-label">Git Learning Lab</span></button>
       </div>
       <div class="drawer-actions d-flex align-items-center gap-1">
         <button class="topbar-btn" id="btnDockPosition" title="Dock to Right">
-          <span id="dockIcon">◨</span>
+          <span id="dockIcon"><svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25H10V2.5ZM11.5 2.5V13.5h2.75a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25Z"></path></svg></span>
         </button>
         <button class="topbar-btn" id="btnToggleFullscreen" title="Full Screen">
-          <span id="fullscreenIcon">⛶</span>
+          <span id="fullscreenIcon"><svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1a.75.75 0 0 0-.75.75v3.5a.75.75 0 0 0 1.5 0V2.5h2.75a.75.75 0 0 0 0-1.5ZM10.75 1a.75.75 0 0 0 0 1.5h2.75v2.75a.75.75 0 0 0 1.5 0v-3.5a.75.75 0 0 0-.75-.75ZM15 10.75a.75.75 0 0 0-1.5 0v2.75h-2.75a.75.75 0 0 0 0 1.5h3.5a.75.75 0 0 0 .75-.75ZM4.5 13.5H1.75a.75.75 0 0 1-.75-.75v-3.5a.75.75 0 0 1 1.5 0v2.75h2.75a.75.75 0 0 1 0 1.5Z"></path></svg></span>
         </button>
-        <button class="topbar-btn" id="btnCloseDrawer" style="padding: 2px 7px;" title="Close Panel">✕</button>
+        <button class="topbar-btn" id="btnCloseDrawer" style="padding: 2px 7px;" title="Close Panel"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path></svg></button>
       </div>
     </div>
     <div class="drawer-content">
@@ -191,6 +605,419 @@
         <div class="modal-footer border-secondary">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnSubmitNewBranch">Create branch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Switch Branch Options Modal (GitHub Desktop Experience) -->
+  <div class="modal-backdrop-custom" id="switchBranchModalBackdrop">
+    <div class="switch-branch-dialog">
+      <div class="switch-branch-header">
+        <span class="switch-branch-title">Switch branch</span>
+        <button type="button" class="topbar-btn" id="btnCloseSwitchBranchModal" style="padding: 2px 7px;" title="Close"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path></svg></button>
+      </div>
+      <div class="switch-branch-body">
+        <p class="switch-branch-subtitle">You have changes on this branch. What would you like to do with them?</p>
+        
+        <div class="branch-option-card active" id="cardLeaveChanges">
+          <div class="d-flex align-items-center gap-2">
+            <input class="form-check-input mt-0" type="radio" name="switchBranchOption" id="optLeaveChanges" value="leave" checked>
+            <label class="form-check-label text-light fw-semibold" for="optLeaveChanges" style="cursor: pointer;">
+              Leave my changes on <span id="switchModalCurrentBranch" class="text-white">main</span>
+            </label>
+          </div>
+          <div class="option-desc">Your in-progress work will be stashed on this branch for you to return to later</div>
+        </div>
+
+        <div class="branch-option-card" id="cardBringChanges">
+          <div class="d-flex align-items-center gap-2">
+            <input class="form-check-input mt-0" type="radio" name="switchBranchOption" id="optBringChanges" value="bring">
+            <label class="form-check-label text-light fw-semibold" for="optBringChanges" style="cursor: pointer;">
+              Bring my changes to <span id="switchModalTargetBranch" class="text-white">target</span>
+            </label>
+          </div>
+          <div class="option-desc">Your in-progress work will follow you to the new branch</div>
+        </div>
+      </div>
+      <div class="switch-branch-footer">
+        <button type="button" class="btn btn-primary btn-sm px-3" id="btnConfirmSwitchBranch">Switch branch</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnCancelSwitchBranch">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable Custom Alert & Confirm Modal (Replaces native browser alert) -->
+  <div class="modal-backdrop-custom" id="customAlertModalBackdrop">
+    <div class="custom-alert-dialog">
+      <div class="custom-alert-header">
+        <span class="custom-alert-title" id="customAlertTitle">GitFlow Desktop</span>
+        <button type="button" class="topbar-btn" id="btnCloseCustomAlert" style="padding: 2px 7px;" title="Close"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path></svg></button>
+      </div>
+      <div class="custom-alert-body">
+        <div id="customAlertMessage" class="custom-alert-message"></div>
+      </div>
+      <div class="custom-alert-footer">
+        <button type="button" class="btn btn-primary btn-sm px-3" id="btnCustomAlertOk">OK</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnCustomAlertCancel" style="display: none;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom File Context Menu (GitHub Desktop look & feel) -->
+  <div class="custom-context-menu" id="fileContextMenu" style="display: none;">
+    <div class="context-menu-item text-danger" id="ctxDiscardFile">
+      <svg class="octicon text-danger" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM4.496 6.675l.66 6.6a1.75 1.75 0 0 0 1.744 1.475h4.2a1.75 1.75 0 0 0 1.744-1.475l.66-6.6a.75.75 0 0 0-1.492-.15l-.66 6.6a.25.25 0 0 1-.25.21H6.9a.25.25 0 0 1-.25-.21l-.66-6.6a.75.75 0 0 0-1.494.15ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25Z"></path></svg> Discard changes...
+    </div>
+    <div class="context-menu-item" id="ctxIgnoreFile">
+      <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM1.5 8a6.5 6.5 0 0 1 10.535-5.096l-9.13 9.131A6.471 6.471 0 0 1 1.5 8Zm11.465 5.096L3.834 3.965A6.5 6.5 0 0 1 12.965 13.096Z"></path></svg> Ignore file (add to .gitignore)
+    </div>
+    <div class="context-menu-item" id="ctxIgnoreExt">
+      <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM1.5 8a6.5 6.5 0 0 1 10.535-5.096l-9.13 9.131A6.471 6.471 0 0 1 1.5 8Zm11.465 5.096L3.834 3.965A6.5 6.5 0 0 1 12.965 13.096Z"></path></svg> Ignore all matching extension
+    </div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="ctxCopyPath">
+      <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg> Copy full path
+    </div>
+    <div class="context-menu-item" id="ctxCopyRelativePath">
+      <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg> Copy relative path
+    </div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="ctxShowInExplorer">
+      <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"></path></svg> Show in Explorer
+    </div>
+    <div class="context-menu-item" id="ctxOpenInVSCode">
+      <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M14 3.5a.5.5 0 0 0-.74-.44L8.5 5.94 5.34 3.12a.5.5 0 0 0-.67.03l-2.5 2.5a.5.5 0 0 0 0 .71L4.35 8.5 2.17 10.64a.5.5 0 0 0 0 .71l2.5 2.5a.5.5 0 0 0 .67.03L8.5 11.06l4.76 2.88a.5.5 0 0 0 .74-.44V3.5z"></path></svg> Open in Visual Studio Code
+    </div>
+  </div>
+
+  <!-- Custom Changes Header Context Menu -->
+  <div class="custom-context-menu" id="changesHeaderContextMenu" style="display: none;">
+    <div class="context-menu-item text-danger" id="ctxDiscardAll">
+      <svg class="octicon text-danger" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM4.496 6.675l.66 6.6a1.75 1.75 0 0 0 1.744 1.475h4.2a1.75 1.75 0 0 0 1.744-1.475l.66-6.6a.75.75 0 0 0-1.492-.15l-.66 6.6a.25.25 0 0 1-.25.21H6.9a.25.25 0 0 1-.25-.21l-.66-6.6a.75.75 0 0 0-1.494.15ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25Z"></path></svg> Discard all changes...
+    </div>
+    <div class="context-menu-item" id="ctxStashAll">
+      <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2.5 1.75a.25.25 0 0 1 .25-.25h10.5a.25.25 0 0 1 .25.25v2a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25v-2zM1 3.75C1 2.784 1.784 2 2.75 2h10.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 13.25 8H2.75A1.75 1.75 0 0 1 1 6.25v-2.5zm1.5 5.5a.25.25 0 0 1 .25-.25h10.5a.25.25 0 0 1 .25.25v2a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25v-2zM1 11.25c0-.966.784-1.75 1.75-1.75h10.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25v-2.5z"></path></svg> Stash all changes
+    </div>
+  </div>
+
+  <!-- Discard Confirmation Modal -->
+  <div class="modal-backdrop-custom" id="discardConfirmModalBackdrop">
+    <div class="custom-alert-dialog" style="width: 440px;">
+      <div class="custom-alert-header">
+        <span class="custom-alert-title" id="discardModalTitle">Discard changes?</span>
+        <button type="button" class="topbar-btn" id="btnCloseDiscardModal" style="padding: 2px 7px;" title="Close"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path></svg></button>
+      </div>
+      <div class="custom-alert-body">
+        <p class="text-white mb-2" id="discardModalMessage">Are you sure you want to discard changes in this file?</p>
+        <div class="text-danger small d-flex align-items-center gap-1" style="font-size: 11px; line-height: 1.4;">
+          <svg class="octicon text-danger" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"></path></svg>
+          <span>These in-progress changes cannot be restored once discarded.</span>
+        </div>
+      </div>
+      <div class="custom-alert-footer">
+        <button type="button" class="btn btn-danger btn-sm px-3" id="btnConfirmDiscard">Discard changes</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnCancelDiscard">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Preferences Modal (Zero Bootstrap JS Dependent) -->
+  <div class="modal-backdrop-custom" id="settingsModalBackdrop">
+    <div class="settings-dialog">
+      <!-- Modal Header -->
+      <div class="settings-modal-header">
+        <div class="d-flex align-items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" class="text-primary">
+            <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/>
+            <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"/>
+          </svg>
+          <span style="font-weight: 600; font-size: 14px; color: #fff;">Options & Preferences</span>
+        </div>
+        <button type="button" class="topbar-btn" id="btnCloseSettingsModal" style="padding: 2px 7px;" title="Close"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path></svg></button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="settings-modal-body">
+        <!-- Sidebar Navigation -->
+        <div class="settings-sidebar">
+          <button class="settings-tab-btn active" data-tab="accounts">
+            <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M10.561 8.073a6.005 6.005 0 0 1 3.432 5.142.75.75 0 0 1-1.498.07 4.5 4.5 0 0 0-8.99 0 .75.75 0 0 1-1.498-.07 6.004 6.004 0 0 1 3.431-5.142 3.999 3.999 0 1 1 5.123 0ZM10.5 5a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z"></path></svg> Accounts
+          </button>
+          <button class="settings-tab-btn" data-tab="git-identity">
+            <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg> Git Identity
+          </button>
+          <button class="settings-tab-btn" data-tab="repository">
+            <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 1 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 0 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5v-9Zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 0 1 1-1h8ZM5 12.25v3.25a.25.25 0 0 0 .4.2l1.45-1.087a.25.25 0 0 1 .3 0L8.6 15.7a.25.25 0 0 0 .4-.2v-3.25a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z"></path></svg> Repository & Remotes
+          </button>
+          <button class="settings-tab-btn" data-tab="appearance">
+            <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M12.22 2.02a2.25 2.25 0 0 1 3.182 3.182l-9.5 9.5a2.25 2.25 0 0 1-1.591.659H1.75A.75.75 0 0 1 1 14.611v-2.561a2.25 2.25 0 0 1 .659-1.591l9.5-9.5Zm2.122 1.06a.75.75 0 0 0-1.061 0l-1.03 1.03 2.091 2.091 1.03-1.03a.75.75 0 0 0 0-1.06l-1.03-1.031Zm-2.091 2.091-8.5 8.5a.75.75 0 0 0-.22.53v1.81h1.81a.75.75 0 0 0 .53-.22l8.5-8.5-2.12-2.12Z"></path></svg> Appearance & Preferences
+          </button>
+          <button class="settings-tab-btn" data-tab="about">
+            <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg> About GitFlow
+          </button>
+        </div>
+
+        <!-- Content Area -->
+        <div class="settings-content-pane">
+          
+          <!-- TAB 1: ACCOUNTS -->
+          <div class="settings-tab-content" id="tabContentAccounts">
+            <div class="settings-section-title">GitHub Account</div>
+            <div class="settings-section-desc">Manage your connection to GitHub.com for remote repository synchronization and author avatar.</div>
+
+            <!-- Signed-In View -->
+            <div id="githubSignedInCard" class="settings-card" style="display: none;">
+              <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="d-flex align-items-center gap-3">
+                  <img id="modalGithubAvatar" src="" class="rounded-circle border border-secondary" style="width: 48px; height: 48px;" alt="Avatar">
+                  <div>
+                    <div style="font-weight: 600; font-size: 14px; color: #fff;" id="modalGithubName">Name</div>
+                    <div class="text-muted" style="font-size: 12px;" id="modalGithubLogin">@login</div>
+                  </div>
+                </div>
+                <span class="badge bg-success">Connected</span>
+              </div>
+              <div class="mb-3 text-muted" style="font-size: 12px;" id="modalGithubBio"></div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-danger btn-sm" id="btnModalSignOut">Sign Out of GitHub</button>
+                <a href="#" target="_blank" class="btn btn-outline-secondary btn-sm" id="btnModalViewGitHubProfile">View Profile on GitHub <svg class="octicon ms-1" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.75.75 0 0 1 .75.75v4.146a.75.75 0 0 1-1.28.53l-1.07-1.07-4.22 4.22a.75.75 0 0 1-1.06-1.06l4.22-4.22-1.07-1.07a.75.75 0 0 1 .53-1.28Z"></path></svg></a>
+              </div>
+            </div>
+
+            <!-- Signed-Out View -->
+            <div id="githubSignedOutCard" class="settings-card">
+              <div class="settings-card-header">
+                <span>Sign in with GitHub Personal Access Token (PAT)</span>
+                <span class="badge bg-secondary">Offline / Standalone</span>
+              </div>
+              <p class="text-muted" style="font-size: 12px; margin-bottom: 12px;">
+                Link your GitHub account using a personal access token with <code>repo</code>, <code>read:user</code>, and <code>user:email</code> scopes.
+              </p>
+              
+              <div class="settings-group">
+                <label class="settings-label" for="githubTokenInput">Personal Access Token</label>
+                <div class="d-flex gap-2">
+                  <input type="password" id="githubTokenInput" class="commit-input mb-0" placeholder="ghp_xxxxxxxxxxxx or github_pat_xxxxxxxxxxxx" autocomplete="off">
+                  <button class="btn btn-primary btn-sm text-nowrap px-3" id="btnModalSignIn">Sign In</button>
+                </div>
+                <div class="mt-2" style="font-size: 11px;">
+                  <a href="https://github.com/settings/tokens/new?scopes=repo,read:user,user:email&description=GitFlow%20Desktop" target="_blank" class="text-primary text-decoration-none d-inline-flex align-items-center">
+                    <svg class="octicon me-1" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M6.5 5.5a4 4 0 1 1 5.631 3.659l-3.425 3.425a.75.75 0 0 1-.53.22H6.75a.75.75 0 0 1-.75-.75V10.63l-.47-.47a.75.75 0 0 1 0-1.06L6.957 7.68A3.99 3.99 0 0 1 6.5 5.5ZM10.5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"></path></svg>
+                    <span>Generate a new token on GitHub</span>
+                    <svg class="octicon ms-1" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.75.75 0 0 1 .75.75v4.146a.75.75 0 0 1-1.28.53l-1.07-1.07-4.22 4.22a.75.75 0 0 1-1.06-1.06l4.22-4.22-1.07-1.07a.75.75 0 0 1 .53-1.28Z"></path></svg>
+                  </a>
+                </div>
+              </div>
+
+              <div id="authAlertBox" class="alert alert-danger py-2 px-3 mt-2" style="display: none; font-size: 12px;"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: GIT IDENTITY -->
+          <div class="settings-tab-content" id="tabContentGitIdentity" style="display: none;">
+            <div class="settings-section-title">Git Author Identity</div>
+            <div class="settings-section-desc">These values are attached to every commit you create to attribute your changes.</div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Global Configuration (All Repositories)</span>
+                <span class="badge bg-primary">Global Git</span>
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="globalGitNameInput">Global Name (user.name)</label>
+                <input type="text" id="globalGitNameInput" class="commit-input" placeholder="e.g. Jane Doe">
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="globalGitEmailInput">Global Email (user.email)</label>
+                <input type="email" id="globalGitEmailInput" class="commit-input" placeholder="e.g. jane@example.com">
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="globalDefaultBranchInput">Default New Branch (init.defaultBranch)</label>
+                <input type="text" id="globalDefaultBranchInput" class="commit-input" placeholder="main">
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Repository Override (Current Repo Only)</span>
+                <span class="badge bg-secondary">Local Git</span>
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="localGitNameInput">Local Name (Leave empty to use Global)</label>
+                <input type="text" id="localGitNameInput" class="commit-input" placeholder="Inherited from global">
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="localGitEmailInput">Local Email (Leave empty to use Global)</label>
+                <input type="email" id="localGitEmailInput" class="commit-input" placeholder="Inherited from global">
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between">
+              <button class="btn btn-success btn-sm px-3" id="btnSaveGitIdentity">Save Git Configuration</button>
+              <span id="gitIdentityFeedback" class="text-success d-inline-flex align-items-center gap-1" style="display: none; font-size: 12px;"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg> Configuration updated successfully</span>
+            </div>
+          </div>
+
+          <!-- TAB 3: REPOSITORY & REMOTES -->
+          <div class="settings-tab-content" id="tabContentRepository" style="display: none;">
+            <div class="settings-section-title">Current Repository</div>
+            <div class="settings-section-desc">Manage remote connections and quick access for the active repository.</div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Working Directory</span>
+              </div>
+              <div class="text-muted mb-3 font-monospace" style="font-size: 12px; word-break: break-all;" id="settingsActiveRepoPath">Loading...</div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1" id="btnModalOpenExplorer"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"></path></svg> Open in Explorer</button>
+                <button class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1" id="btnModalOpenVSCode"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M14 3.5a.5.5 0 0 0-.74-.44L8.5 5.94 5.34 3.12a.5.5 0 0 0-.67.03l-2.5 2.5a.5.5 0 0 0 0 .71L4.35 8.5 2.17 10.64a.5.5 0 0 0 0 .71l2.5 2.5a.5.5 0 0 0 .67.03L8.5 11.06l4.76 2.88a.5.5 0 0 0 .74-.44V3.5z"></path></svg> Open in VS Code</button>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Remote Repository (Origin)</span>
+              </div>
+              <div class="settings-group">
+                <label class="settings-label" for="settingsRemoteUrlInput">Fetch & Push URL</label>
+                <input type="text" id="settingsRemoteUrlInput" class="commit-input" placeholder="https://github.com/owner/repo.git">
+              </div>
+              <div class="d-flex align-items-center justify-content-between">
+                <button class="btn btn-primary btn-sm" id="btnSaveRemoteUrl">Update Remote URL</button>
+                <span id="remoteFeedback" class="text-success d-inline-flex align-items-center gap-1" style="display: none; font-size: 12px;"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg> Remote URL updated</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: APPEARANCE & LAYOUT -->
+          <div class="settings-tab-content" id="tabContentAppearance" style="display: none;">
+            <div class="settings-section-title">Appearance & Layout</div>
+            <div class="settings-section-desc">Customize interface theme and dock orientation.</div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">Theme</div>
+              <div class="settings-section-desc mb-3">Choose your color scheme or sync with your operating system.</div>
+              <div class="d-flex gap-3 mb-2 flex-wrap">
+                <div class="theme-card-option flex-grow-1 p-3" id="themeCardDark" style="min-width: 170px;">
+                  <div class="d-flex align-items-center gap-2 mb-2">
+                    <input class="form-check-input mt-0" type="radio" name="appThemeRadio" id="themeDark" value="dark">
+                    <label class="form-check-label fw-semibold" for="themeDark" style="cursor: pointer;">GitHub Dark</label>
+                  </div>
+                  <div class="theme-preview-box p-2 rounded" style="background:#0d1117; border: 1px solid #30363d; height: 50px;">
+                    <div style="width: 45%; height: 8px; background: #238636; border-radius: 2px; margin-bottom: 6px;"></div>
+                    <div style="width: 75%; height: 6px; background: #30363d; border-radius: 2px;"></div>
+                  </div>
+                </div>
+                <div class="theme-card-option flex-grow-1 p-3" id="themeCardLight" style="min-width: 170px;">
+                  <div class="d-flex align-items-center gap-2 mb-2">
+                    <input class="form-check-input mt-0" type="radio" name="appThemeRadio" id="themeLight" value="light">
+                    <label class="form-check-label fw-semibold" for="themeLight" style="cursor: pointer;">GitHub Light</label>
+                  </div>
+                  <div class="theme-preview-box p-2 rounded" style="background:#ffffff; border: 1px solid #d0d7de; height: 50px;">
+                    <div style="width: 45%; height: 8px; background: #1f883d; border-radius: 2px; margin-bottom: 6px;"></div>
+                    <div style="width: 75%; height: 6px; background: #d0d7de; border-radius: 2px;"></div>
+                  </div>
+                </div>
+                <div class="theme-card-option flex-grow-1 p-3" id="themeCardSystem" style="min-width: 170px;">
+                  <div class="d-flex align-items-center gap-2 mb-2">
+                    <input class="form-check-input mt-0" type="radio" name="appThemeRadio" id="themeSystem" value="system">
+                    <label class="form-check-label fw-semibold" for="themeSystem" style="cursor: pointer;">Sync with System</label>
+                  </div>
+                  <div class="theme-preview-box p-2 rounded" style="background: linear-gradient(135deg, #0d1117 50%, #ffffff 50%); border: 1px solid var(--border-color); height: 50px;">
+                    <div style="width: 45%; height: 8px; background: #58a6ff; border-radius: 2px; margin-bottom: 6px;"></div>
+                    <div style="width: 75%; height: 6px; background: rgba(127,127,127,0.5); border-radius: 2px;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">Terminal & Learning Lab Docking</div>
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="dockPosRadio" id="dockPosBottom" value="bottom">
+                <label class="form-check-label text-light" for="dockPosBottom">Bottom Drawer (Slide-up)</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="dockPosRadio" id="dockPosRight" value="right">
+                <label class="form-check-label text-light" for="dockPosRight">Right Sidebar (Split View)</label>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <span>Real-Time Updates & Auto-Refresh</span>
+                <span class="badge bg-primary" id="autoRefreshLiveBadge" style="font-size: 10px;">Active</span>
+              </div>
+              <div class="settings-section-desc mb-3">
+                Automatically keep modified files, staging status, and branch updates synchronized in real time without clicking refresh.
+              </div>
+
+              <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" id="chkAutoRefreshEnabled" checked>
+                <label class="form-check-label text-light fw-semibold" for="chkAutoRefreshEnabled" style="cursor: pointer;">
+                  Enable Automatic Real-Time Refresh
+                </label>
+              </div>
+
+              <div id="autoRefreshOptionsGroup">
+                <div class="settings-group mb-3">
+                  <label class="settings-label" for="selectAutoRefreshMode">Refresh Trigger</label>
+                  <select class="settings-select" id="selectAutoRefreshMode">
+                    <option value="focus_and_interval">On Window Focus & Periodic Smart Polling (Recommended)</option>
+                    <option value="focus_only">On Window Focus Only (Zero CPU when idle)</option>
+                    <option value="interval_only">Periodic Smart Polling Only</option>
+                  </select>
+                  <div class="text-muted small mt-1" style="font-size: 11px;">
+                    When focusing or switching back from VS Code / File Explorer, status updates instantly.
+                  </div>
+                </div>
+
+                <div class="settings-group mb-1" id="autoRefreshIntervalRow">
+                  <label class="settings-label" for="selectAutoRefreshInterval">Polling Frequency (while active)</label>
+                  <select class="settings-select" id="selectAutoRefreshInterval">
+                    <option value="2000">Every 2 seconds (Fast)</option>
+                    <option value="3500" selected>Every 3.5 seconds (Balanced)</option>
+                    <option value="5000">Every 5 seconds (Relaxed)</option>
+                    <option value="10000">Every 10 seconds (Eco)</option>
+                  </select>
+                  <div class="text-muted small mt-1" style="font-size: 11px;">
+                    ⚡ Smart Polling automatically pauses whenever GitFlow is minimized or blurred to save battery and memory.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: ABOUT -->
+          <div class="settings-tab-content" id="tabContentAbout" style="display: none;">
+            <div class="settings-section-title">About GitFlow Desktop</div>
+            <div class="settings-section-desc">System information, runtime diagnostics, and memory benchmark.</div>
+
+            <div class="settings-card">
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="brand-badge m-0">
+                  <svg width="28" height="28" viewBox="0 0 16 16" fill="currentColor">
+                    <path fill-rule="evenodd" d="M11.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122V6A2.5 2.5 0 0110 8.5H6a1 1 0 00-1 1v1.128a2.251 2.251 0 11-1.5 0V5.372a2.25 2.25 0 111.5 0v1.836A2.492 2.492 0 016 7h4a1 1 0 001-1v-.628A2.25 2.25 0 019.5 3.25zM4.25 12a.75.75 0 100 1.5.75.75 0 000-1.5zM3.5 3.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0z"></path>
+                  </svg>
+                </div>
+                <div>
+                  <div style="font-weight: 700; font-size: 16px; color: #fff;">GitFlow Desktop</div>
+                  <div class="text-muted" style="font-size: 12px;">Version 1.1.0 • Standalone Edition</div>
+                </div>
+              </div>
+              <p class="text-muted" style="font-size: 12px; margin-bottom: 12px;">
+                An ultra-lightweight, zero-bloat standalone Windows alternative to GitHub Desktop with an on-demand, toggleable interactive Git Playground and Real Terminal.
+              </p>
+              <div class="row g-2 text-muted" style="font-size: 12px;">
+                <div class="col-6"><strong>RAM Footprint:</strong> <span class="badge bg-success">~45–60 MB</span></div>
+                <div class="col-6"><strong>Build Tools:</strong> Zero npm / Zero Vite / Zero Webpack</div>
+                <div class="col-6"><strong>Engine:</strong> Microsoft Edge App Mode</div>
+                <div class="col-6"><strong>Backend:</strong> Native PHP 8.4 CLI Server</div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>

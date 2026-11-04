@@ -28,16 +28,19 @@ class RealTerminal {
       return;
     }
 
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+    const isLight = currentTheme === 'light';
+
     this.term = new Terminal({
       cursorBlink: true,
       fontSize: 12,
       fontFamily: 'Consolas, "Courier New", monospace',
       scrollback: 5000,
       theme: {
-        background: '#0d1117',
-        foreground: '#c9d1d9',
-        cursor: '#58a6ff',
-        selectionBackground: 'rgba(56, 139, 253, 0.3)'
+        background: isLight ? '#f6f8fa' : '#0d1117',
+        foreground: isLight ? '#1f2328' : '#c9d1d9',
+        cursor: isLight ? '#0969da' : '#58a6ff',
+        selectionBackground: isLight ? 'rgba(9, 105, 218, 0.25)' : 'rgba(56, 139, 253, 0.3)'
       },
       convertEol: true
     });
@@ -182,6 +185,17 @@ class RealTerminal {
     }
 
     this.prompt();
+  }
+
+  setTheme(themeName) {
+    if (!this.term) return;
+    const isLight = themeName === 'light';
+    this.term.options.theme = {
+      background: isLight ? '#f6f8fa' : '#0d1117',
+      foreground: isLight ? '#1f2328' : '#c9d1d9',
+      cursor: isLight ? '#0969da' : '#58a6ff',
+      selectionBackground: isLight ? 'rgba(9, 105, 218, 0.25)' : 'rgba(56, 139, 253, 0.3)'
+    };
   }
 }
 
