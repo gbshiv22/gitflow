@@ -27,6 +27,14 @@ class GitGui {
       display: localStorage.getItem('gitflow_diff_display') || 'unified'
     };
     this.currentRawDiffData = null;
+    this.filterText = '';
+    this.filterCategories = {
+      included: false,
+      excluded: false,
+      newFiles: false,
+      modified: false,
+      deleted: false
+    };
 
     this.initElements();
     this.bindEvents();
@@ -213,7 +221,23 @@ class GitGui {
       lastCommitBar: document.getElementById('lastCommitBar'),
       lastCommitTime: document.getElementById('lastCommitTime'),
       lastCommitSummary: document.getElementById('lastCommitSummary'),
-      btnUndoCommit: document.getElementById('btnUndoCommit')
+      btnUndoCommit: document.getElementById('btnUndoCommit'),
+
+      // Changes Filter Elements (GitHub Desktop Experience)
+      btnFilterOptions: document.getElementById('btnFilterOptions'),
+      filterOptionsPopover: document.getElementById('filterOptionsPopover'),
+      btnCloseFilterOptions: document.getElementById('btnCloseFilterOptions'),
+      fileFilterInput: document.getElementById('fileFilterInput'),
+      chkFilterIncluded: document.getElementById('chkFilterIncluded'),
+      chkFilterExcluded: document.getElementById('chkFilterExcluded'),
+      chkFilterNew: document.getElementById('chkFilterNew'),
+      chkFilterModified: document.getElementById('chkFilterModified'),
+      chkFilterDeleted: document.getElementById('chkFilterDeleted'),
+      countFilterIncluded: document.getElementById('countFilterIncluded'),
+      countFilterExcluded: document.getElementById('countFilterExcluded'),
+      countFilterNew: document.getElementById('countFilterNew'),
+      countFilterModified: document.getElementById('countFilterModified'),
+      countFilterDeleted: document.getElementById('countFilterDeleted')
     };
   }
 
@@ -331,6 +355,9 @@ class GitGui {
         }
         if (this.dom.diffOptionsPopover) {
           this.dom.diffOptionsPopover.style.display = 'none';
+        }
+        if (this.dom.filterOptionsPopover) {
+          this.dom.filterOptionsPopover.style.display = 'none';
         }
         this.closeContextMenus();
         document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
@@ -670,6 +697,52 @@ class GitGui {
       this.dom.btnUndoCommit.addEventListener('click', () => this.handleUndoCommit());
     }
 
+    // Changes Filter Search Input
+    if (this.dom.fileFilterInput) {
+      this.dom.fileFilterInput.addEventListener('input', () => {
+        this.filterText = this.dom.fileFilterInput.value.trim().toLowerCase();
+        this.renderFileList();
+      });
+    }
+
+    // Filter Options Popover Toggle
+    if (this.dom.btnFilterOptions) {
+      this.dom.btnFilterOptions.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.dom.filterOptionsPopover) {
+          const isShown = this.dom.filterOptionsPopover.style.display === 'block';
+          this.dom.filterOptionsPopover.style.display = isShown ? 'none' : 'block';
+          this.dom.btnFilterOptions.classList.toggle('active', !isShown);
+        }
+      });
+    }
+    if (this.dom.btnCloseFilterOptions) {
+      this.dom.btnCloseFilterOptions.addEventListener('click', () => {
+        if (this.dom.filterOptionsPopover) this.dom.filterOptionsPopover.style.display = 'none';
+        if (this.dom.btnFilterOptions) this.dom.btnFilterOptions.classList.remove('active');
+      });
+    }
+    if (this.dom.filterOptionsPopover) {
+      this.dom.filterOptionsPopover.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+    }
+
+    // Category Filter Checkbox listeners
+    const bindCategory = (key, chk) => {
+      if (chk) {
+        chk.addEventListener('change', () => {
+          this.filterCategories[key] = chk.checked;
+          this.renderFileList();
+        });
+      }
+    };
+    bindCategory('included', this.dom.chkFilterIncluded);
+    bindCategory('excluded', this.dom.chkFilterExcluded);
+    bindCategory('newFiles', this.dom.chkFilterNew);
+    bindCategory('modified', this.dom.chkFilterModified);
+    bindCategory('deleted', this.dom.chkFilterDeleted);
+
     // Slide-up drawer toggles
     this.dom.btnToggleTerminal.addEventListener('click', () => this.toggleDrawer('terminal'));
     this.dom.btnTogglePlayground.addEventListener('click', () => this.toggleDrawer('playground'));
@@ -942,6 +1015,19 @@ class GitGui {
     this.dom.changesCount.textContent = this.files.length;
     this.dom.fileListContainer.innerHTML = '';
 
+    // Update Category Counts in Filter Popover
+    const countIncluded = this.files.filter(f => f.staged).length;
+    const countExcluded = this.files.filter(f => !f.staged).length;
+    const countNew = this.files.filter(f => f.status === 'untracked' || f.status === 'added').length;
+    const countModified = this.files.filter(f => f.status === 'modified' || f.status === 'renamed').length;
+    const countDeleted = this.files.filter(f => f.status === 'deleted').length;
+
+    if (this.dom.countFilterIncluded) this.dom.countFilterIncluded.textContent = countIncluded;
+    if (this.dom.countFilterExcluded) this.dom.countFilterExcluded.textContent = countExcluded;
+    if (this.dom.countFilterNew) this.dom.countFilterNew.textContent = countNew;
+    if (this.dom.countFilterModified) this.dom.countFilterModified.textContent = countModified;
+    if (this.dom.countFilterDeleted) this.dom.countFilterDeleted.textContent = countDeleted;
+
     if (this.files.length === 0) {
       this.dom.statusSummaryText.textContent = 'Clean';
       this.dom.fileListContainer.innerHTML = `
@@ -957,12 +1043,47 @@ class GitGui {
       return;
     }
 
-    const stagedCount = this.files.filter(f => f.staged).length;
+    const stagedCount = countIncluded;
     this.dom.statusSummaryText.textContent = `${stagedCount} staged`;
     this.dom.masterStageCheckbox.checked = stagedCount === this.files.length;
     this.dom.masterStageCheckbox.indeterminate = stagedCount > 0 && stagedCount < this.files.length;
 
-    this.files.forEach(file => {
+    // Apply Filter Text & Category Filters
+    const anyCategoryActive = Object.values(this.filterCategories).some(v => v);
+    const visibleFiles = this.files.filter(file => {
+      // 1. Text filter
+      if (this.filterText) {
+        const pathLower = file.path.toLowerCase();
+        const nameLower = file.name.toLowerCase();
+        if (!pathLower.includes(this.filterText) && !nameLower.includes(this.filterText)) {
+          return false;
+        }
+      }
+
+      // 2. Category checkboxes
+      if (anyCategoryActive) {
+        let matchCategory = false;
+        if (this.filterCategories.included && file.staged) matchCategory = true;
+        if (this.filterCategories.excluded && !file.staged) matchCategory = true;
+        if (this.filterCategories.newFiles && (file.status === 'untracked' || file.status === 'added')) matchCategory = true;
+        if (this.filterCategories.modified && (file.status === 'modified' || file.status === 'renamed')) matchCategory = true;
+        if (this.filterCategories.deleted && file.status === 'deleted') matchCategory = true;
+        if (!matchCategory) return false;
+      }
+
+      return true;
+    });
+
+    if (visibleFiles.length === 0) {
+      this.dom.fileListContainer.innerHTML = `
+        <div class="p-4 text-center text-muted" style="font-size: 12px;">
+          No files match current filter criteria.
+        </div>
+      `;
+      return;
+    }
+
+    visibleFiles.forEach(file => {
       const item = document.createElement('div');
       item.className = 'file-item';
       if (this.selectedFile && this.selectedFile.path === file.path) {
@@ -1261,6 +1382,9 @@ class GitGui {
   closeContextMenus() {
     if (this.dom.fileContextMenu) this.dom.fileContextMenu.style.display = 'none';
     if (this.dom.changesHeaderContextMenu) this.dom.changesHeaderContextMenu.style.display = 'none';
+    if (this.dom.filterOptionsPopover) this.dom.filterOptionsPopover.style.display = 'none';
+    if (this.dom.diffOptionsPopover) this.dom.diffOptionsPopover.style.display = 'none';
+    if (this.dom.btnFilterOptions) this.dom.btnFilterOptions.classList.remove('active');
   }
 
   showFileContextMenu(x, y, file) {

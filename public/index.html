@@ -171,6 +171,55 @@
         </div>
       </div>
 
+      <!-- Changes Filter Bar (GitHub Desktop Experience) -->
+      <div class="changes-filter-bar position-relative" id="changesFilterBar">
+        <button class="filter-dropdown-btn" id="btnFilterOptions" title="Filter options">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.293V13.5a.5.5 0 0 1-.74.439l-2-1A.5.5 0 0 1 7 12.5V8.293L2.628 3.834A.5.5 0 0 1 2.5 3.5v-2z"/>
+          </svg>
+          <span style="font-size: 8px;">▼</span>
+        </button>
+        <input type="text" class="changes-filter-input" id="fileFilterInput" placeholder="Filter" autocomplete="off" spellcheck="false">
+
+        <!-- Filter Options Popover (GitHub Desktop exact match) -->
+        <div class="filter-options-popover" id="filterOptionsPopover" style="display: none;">
+          <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-secondary">
+            <span class="fw-semibold text-white" style="font-size: 13px;">Filter Options</span>
+            <button type="button" class="topbar-btn py-0 px-1" id="btnCloseFilterOptions" style="font-size: 11px;">✕</button>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input mt-0" type="checkbox" id="chkFilterIncluded">
+            <label class="form-check-label text-light small" for="chkFilterIncluded" style="cursor: pointer;">
+              Included in commit (<span id="countFilterIncluded">0</span>)
+            </label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input mt-0" type="checkbox" id="chkFilterExcluded">
+            <label class="form-check-label text-light small" for="chkFilterExcluded" style="cursor: pointer;">
+              Excluded from commit (<span id="countFilterExcluded">0</span>)
+            </label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input mt-0" type="checkbox" id="chkFilterNew">
+            <label class="form-check-label text-light small" for="chkFilterNew" style="cursor: pointer;">
+              New files (<span id="countFilterNew">0</span>)
+            </label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input mt-0" type="checkbox" id="chkFilterModified">
+            <label class="form-check-label text-light small" for="chkFilterModified" style="cursor: pointer;">
+              Modified files (<span id="countFilterModified">0</span>)
+            </label>
+          </div>
+          <div class="form-check mb-1">
+            <input class="form-check-input mt-0" type="checkbox" id="chkFilterDeleted">
+            <label class="form-check-label text-light small" for="chkFilterDeleted" style="cursor: pointer;">
+              Deleted files (<span id="countFilterDeleted">0</span>)
+            </label>
+          </div>
+        </div>
+      </div>
+
       <!-- Changed Files List -->
       <div class="file-list-container" id="fileListContainer">
         <div class="p-3 text-muted text-center" id="emptyStateFiles">No local changes detected.</div>
