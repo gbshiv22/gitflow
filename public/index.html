@@ -200,6 +200,15 @@
         <button id="btnCommit" class="btn-commit" disabled>
           Commit to <span id="commitBranchBadge">main</span>
         </button>
+
+        <!-- Last Commit & Undo Bar (GitHub Desktop Experience) -->
+        <div class="last-commit-bar" id="lastCommitBar" style="display: none;">
+          <div class="last-commit-info">
+            <div class="last-commit-time" id="lastCommitTime">Committed just now</div>
+            <div class="last-commit-summary text-truncate" id="lastCommitSummary"></div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 last-commit-undo-btn" id="btnUndoCommit" title="Undo recent commit (git reset --soft HEAD~1)">Undo</button>
+        </div>
       </div>
     </aside>
 

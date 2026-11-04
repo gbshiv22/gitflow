@@ -207,7 +207,13 @@ class GitGui {
       diffOptionsPopover: document.getElementById('diffOptionsPopover'),
       chkHideWhitespace: document.getElementById('chkHideWhitespace'),
       radioDiffUnified: document.getElementById('radioDiffUnified'),
-      radioDiffSplit: document.getElementById('radioDiffSplit')
+      radioDiffSplit: document.getElementById('radioDiffSplit'),
+
+      // Last Commit Bar (GitHub Desktop Experience)
+      lastCommitBar: document.getElementById('lastCommitBar'),
+      lastCommitTime: document.getElementById('lastCommitTime'),
+      lastCommitSummary: document.getElementById('lastCommitSummary'),
+      btnUndoCommit: document.getElementById('btnUndoCommit')
     };
   }
 
@@ -659,6 +665,11 @@ class GitGui {
       });
     }
 
+    // Last Commit Undo Action
+    if (this.dom.btnUndoCommit) {
+      this.dom.btnUndoCommit.addEventListener('click', () => this.handleUndoCommit());
+    }
+
     // Slide-up drawer toggles
     this.dom.btnToggleTerminal.addEventListener('click', () => this.toggleDrawer('terminal'));
     this.dom.btnTogglePlayground.addEventListener('click', () => this.toggleDrawer('playground'));
@@ -921,6 +932,7 @@ class GitGui {
       }
 
       await this.loadStashes();
+      await this.loadLastCommit();
     } catch (err) {
       console.error('Failed to refresh status:', err);
     }
@@ -1375,6 +1387,66 @@ class GitGui {
       await this.refreshStatus();
     } catch (err) {
       await this.showAlert(err.message, 'Stash Error');
+    } finally {
+      this.setGlobalBusy(false);
+    }
+  }
+
+  async loadLastCommit() {
+    if (!this.currentRepo || !this.dom.lastCommitBar) return;
+    try {
+      const res = await fetch(`/api/commit/last?path=${encodeURIComponent(this.currentRepo)}`);
+      const data = await res.json();
+      if (data && data.has_commit) {
+        if (this.dom.lastCommitTime) {
+          this.dom.lastCommitTime.textContent = `Committed ${data.time_ago}`;
+        }
+        if (this.dom.lastCommitSummary) {
+          this.dom.lastCommitSummary.textContent = data.summary;
+          this.dom.lastCommitSummary.title = data.summary;
+        }
+        this.dom.lastCommitBar.style.display = 'flex';
+      } else {
+        this.dom.lastCommitBar.style.display = 'none';
+      }
+    } catch (err) {
+      console.warn('Failed to load last commit:', err);
+    }
+  }
+
+  async handleUndoCommit() {
+    if (!this.currentRepo) return;
+    const confirmed = await this.showConfirm(
+      'Are you sure you want to undo the most recent commit? Your changes will be restored to your working tree.',
+      'Undo Recent Commit'
+    );
+    if (!confirmed) return;
+
+    this.setGlobalBusy(true);
+    try {
+      const res = await fetch('/api/commit/undo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: this.currentRepo })
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (this.dom.commitSummaryInput && data.summary) {
+          this.dom.commitSummaryInput.value = data.summary;
+        }
+        if (this.dom.commitDescInput && data.description) {
+          this.dom.commitDescInput.value = data.description;
+        }
+        this.validateCommitButton();
+        await this.refreshStatus();
+        if (this.dom.tabBtnHistory.classList.contains('active')) {
+          this.loadHistory();
+        }
+      } else {
+        await this.showAlert(data.error || 'Failed to undo commit.', 'Undo Commit Error');
+      }
+    } catch (err) {
+      await this.showAlert(err.message, 'Undo Commit Error');
     } finally {
       this.setGlobalBusy(false);
     }

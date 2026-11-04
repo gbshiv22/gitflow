@@ -579,6 +579,61 @@ if ($uri === '/api/commit' && $method === 'POST') {
     jsonResponse($result);
 }
 
+// GET /api/commit/last?path=...
+if ($uri === '/api/commit/last' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    $res = runCommand('git log -n 1 --pretty=format:"%h%x1f%cr%x1f%s%x1f%b"', $repoPath);
+    if ($res['exit_code'] === 0 && !empty($res['output'])) {
+        $parts = explode("\x1f", trim($res['output']));
+        jsonResponse([
+            'has_commit' => true,
+            'hash' => $parts[0] ?? '',
+            'time_ago' => $parts[1] ?? '',
+            'summary' => $parts[2] ?? '',
+            'description' => $parts[3] ?? ''
+        ]);
+    } else {
+        jsonResponse(['has_commit' => false]);
+    }
+    exit;
+}
+
+// POST /api/commit/undo
+if ($uri === '/api/commit/undo' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    // Get last commit info first to return message
+    $lastRes = runCommand('git log -n 1 --pretty=format:"%s%x1f%b"', $repoPath);
+    $summary = '';
+    $description = '';
+    if ($lastRes['exit_code'] === 0 && !empty($lastRes['output'])) {
+        $parts = explode("\x1f", trim($lastRes['output']));
+        $summary = $parts[0] ?? '';
+        $description = trim($parts[1] ?? '');
+    }
+
+    // Soft reset moves HEAD back 1 commit while leaving changes in the index / working tree
+    $resetRes = runCommand('git reset --soft HEAD~1', $repoPath);
+    if ($resetRes['exit_code'] !== 0) {
+        jsonResponse(['error' => 'Unable to undo commit: ' . $resetRes['output']], 400);
+    }
+
+    jsonResponse([
+        'success' => true,
+        'summary' => $summary,
+        'description' => $description
+    ]);
+    exit;
+}
+
 // GET /api/branches?path=...
 if ($uri === '/api/branches' && $method === 'GET') {
     $repoPath = trim($_GET['path'] ?? '');
