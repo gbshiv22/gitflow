@@ -667,7 +667,14 @@ class GitGui {
 
     try {
       const res = await fetch(`/api/status?path=${encodeURIComponent(this.currentRepo)}`);
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        console.warn('Invalid JSON from /api/status:', text);
+        return;
+      }
 
       this.currentBranch = data.branch;
       this.dom.currentBranchName.textContent = data.branch;
