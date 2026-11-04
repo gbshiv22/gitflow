@@ -50,7 +50,7 @@ if ($filePath && strpos($filePath, $publicDir) === 0 && is_file($filePath)) {
 function jsonResponse($data, $statusCode = 200) {
     http_response_code($statusCode);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
@@ -114,7 +114,7 @@ function runCommand($command, $cwd) {
     fclose($pipes[2]);
 
     $exitCode = proc_close($process);
-    $combinedOutput = trim($stdout . ($stderr ? "\n" . $stderr : ''));
+    $combinedOutput = rtrim($stdout . ($stderr ? "\n" . $stderr : ''));
 
     return [
         'output' => $combinedOutput,
@@ -276,14 +276,37 @@ if ($uri === '/api/status' && $method === 'GET') {
         $behind = (int)$m[2];
     }
 
-    $lines = array_filter(explode("\n", $statusRes['output']));
+    $lines = preg_split('/\r\n|\r|\n/', $statusRes['output']);
     $files = [];
 
     foreach ($lines as $line) {
-        if (strlen($line) < 3) continue;
-        $x = substr($line, 0, 1); // Staged status
-        $y = substr($line, 1, 1); // Worktree status
-        $filePath = trim(substr($line, 3));
+        if (strlen($line) < 2) continue;
+
+        // In porcelain v1, columns 0-1 are status codes, column 2 is space, column 3+ is filePath.
+        // Handles cases with or without leading space:
+        if (preg_match('/^([MADRCU? ][MADRCU? ])\s+(.*)$/', $line, $m)) {
+            $code = $m[1];
+            $x = substr($code, 0, 1);
+            $y = substr($code, 1, 1);
+            $filePath = trim($m[2]);
+        } elseif (preg_match('/^([MADRCU?])\s+(.*)$/', $line, $m)) {
+            $x = ' ';
+            $y = $m[1];
+            $code = ' ' . $y;
+            $filePath = trim($m[2]);
+        } else {
+            $x = substr($line, 0, 1);
+            $y = substr($line, 1, 1);
+            $code = substr($line, 0, 2);
+            $filePath = trim(substr($line, 3));
+        }
+
+        // If path is wrapped in quotes (e.g. filenames with spaces), unquote
+        if (preg_match('/^"(.*)"$/', $filePath, $qm)) {
+            $filePath = stripcslashes($qm[1]);
+        }
+
+        if (empty($filePath)) continue;
 
         // Detect if staged
         $isStaged = ($x !== ' ' && $x !== '?');
@@ -301,10 +324,10 @@ if ($uri === '/api/status' && $method === 'GET') {
 
         $files[] = [
             'path' => $filePath,
-            'name' => basename($filePath),
+            'name' => basename(str_replace('\\', '/', $filePath)),
             'status' => $statusType,
             'staged' => $isStaged,
-            'code' => substr($line, 0, 2)
+            'code' => $code
         ];
     }
 
@@ -327,28 +350,68 @@ if ($uri === '/api/diff' && $method === 'GET') {
         jsonResponse(['error' => 'Path and file are required.'], 400);
     }
 
-    // If file is untracked, generate pseudo-diff or show file content
     $safeFile = escapeshellarg($file);
-    if ($staged) {
-        $cmd = "git diff --cached -- {$safeFile}";
-    } else {
-        $cmd = "git diff -- {$safeFile}";
+    $fullPath = $repoPath . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file);
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+
+    // Binary check
+    $binaryExts = ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp', 'bmp', 'pdf', 'zip', 'tar', 'gz', '7z', 'exe', 'dll', 'bin', 'woff', 'woff2', 'ttf', 'eot'];
+    $isImage = in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp', 'bmp', 'svg'], true);
+    $isBinary = in_array($ext, $binaryExts, true);
+
+    if (!$isBinary && file_exists($fullPath) && is_file($fullPath)) {
+        $sample = @file_get_contents($fullPath, false, null, 0, 4096);
+        if ($sample !== false && strpos($sample, "\0") !== false) {
+            $isBinary = true;
+        }
     }
 
-    $result = runCommand($cmd, $repoPath);
-    $diffText = $result['output'];
+    $diffText = '';
+    $imageBase64 = null;
 
-    // If diff is empty and file is untracked, read raw content to show addition
-    if (empty($diffText)) {
-        $fullPath = $repoPath . DIRECTORY_SEPARATOR . $file;
-        if (file_exists($fullPath) && is_file($fullPath)) {
-            $lines = file($fullPath, FILE_IGNORE_NEW_LINES);
+    if ($isImage && file_exists($fullPath) && is_file($fullPath) && filesize($fullPath) < 5 * 1024 * 1024) {
+        $mime = ($ext === 'svg') ? 'image/svg+xml' : 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext);
+        $raw = @file_get_contents($fullPath);
+        if ($raw !== false) {
+            $imageBase64 = 'data:' . $mime . ';base64,' . base64_encode($raw);
+        }
+    }
+
+    if (!$isBinary) {
+        if ($staged) {
+            $cmd = "git diff --cached -- {$safeFile}";
+        } else {
+            $cmd = "git diff -- {$safeFile}";
+        }
+
+        $result = runCommand($cmd, $repoPath);
+        $diffText = $result['output'];
+
+        // If empty, try the opposite stage mode (in case user changed staging state or both modified)
+        if (empty($diffText)) {
+            $altCmd = $staged ? "git diff -- {$safeFile}" : "git diff --cached -- {$safeFile}";
+            $altRes = runCommand($altCmd, $repoPath);
+            if (!empty($altRes['output'])) {
+                $diffText = $altRes['output'];
+            }
+        }
+
+        // If still empty (e.g. untracked or newly added text file), read file content to generate preview
+        if (empty($diffText) && file_exists($fullPath) && is_file($fullPath)) {
+            $lines = @file($fullPath, FILE_IGNORE_NEW_LINES);
             if ($lines !== false) {
-                $fakeDiff = "--- /dev/null\n+++ b/{$file}\n@@ -0,0 +1," . count($lines) . " @@\n";
-                foreach ($lines as $l) {
-                    $fakeDiff .= "+{$l}\n";
+                $lineCount = count($lines);
+                if ($lineCount > 3000) {
+                    $diffText = "--- /dev/null\n+++ b/{$file}\n@@ -0,0 +1,{$lineCount} @@\n+ [Large file with {$lineCount} lines - preview truncated to first 500 lines]\n";
+                    for ($i = 0; $i < 500; $i++) {
+                        $diffText .= "+" . $lines[$i] . "\n";
+                    }
+                } else {
+                    $diffText = "--- /dev/null\n+++ b/{$file}\n@@ -0,0 +1," . count($lines) . " @@\n";
+                    foreach ($lines as $l) {
+                        $diffText .= "+{$l}\n";
+                    }
                 }
-                $diffText = $fakeDiff;
             }
         }
     }
@@ -356,8 +419,98 @@ if ($uri === '/api/diff' && $method === 'GET') {
     jsonResponse([
         'file' => $file,
         'staged' => $staged,
-        'diff' => $diffText
+        'diff' => $diffText,
+        'is_binary' => $isBinary,
+        'is_image' => $isImage,
+        'image_url' => $imageBase64,
+        'ext' => $ext
     ]);
+}
+
+// POST /api/discard (discard changes to a single file or all files)
+if ($uri === '/api/discard' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $file = trim($body['file'] ?? '');
+    $all = !empty($body['all']);
+
+    if (empty($repoPath)) {
+        jsonResponse(['error' => 'Repository path is required.'], 400);
+    }
+
+    if ($all) {
+        $resReset = runCommand("git reset --hard HEAD", $repoPath);
+        $resClean = runCommand("git clean -fd", $repoPath);
+        jsonResponse([
+            'success' => ($resReset['exit_code'] === 0 && $resClean['exit_code'] === 0),
+            'output' => trim($resReset['output'] . "\n" . $resClean['output'])
+        ]);
+        exit;
+    }
+
+    if (empty($file)) {
+        jsonResponse(['error' => 'File path is required.'], 400);
+    }
+
+    $safeFile = escapeshellarg($file);
+    $fullPath = $repoPath . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file);
+
+    // Check if the file is untracked
+    $checkUntracked = runCommand("git status --porcelain=v1 -- {$safeFile}", $repoPath);
+    $isUntracked = (strpos(trim($checkUntracked['output']), '??') === 0);
+
+    if ($isUntracked) {
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        } elseif (is_dir($fullPath)) {
+            runCommand("git clean -fd -- {$safeFile}", $repoPath);
+        }
+        jsonResponse(['success' => true, 'file' => $file, 'untracked' => true]);
+        exit;
+    }
+
+    // For tracked files: unstage from index, restore working copy, and clean
+    runCommand("git reset HEAD -- {$safeFile}", $repoPath);
+    $resCheckout = runCommand("git checkout -- {$safeFile}", $repoPath);
+    if ($resCheckout['exit_code'] !== 0) {
+        runCommand("git restore --staged --worktree -- {$safeFile}", $repoPath);
+    }
+    runCommand("git clean -f -- {$safeFile}", $repoPath);
+
+    jsonResponse(['success' => true, 'file' => $file]);
+    exit;
+}
+
+// POST /api/ignore (add file or pattern to .gitignore)
+if ($uri === '/api/ignore' && $method === 'POST') {
+    $body = getJsonInput();
+    $repoPath = trim($body['path'] ?? '');
+    $pattern = trim($body['pattern'] ?? '');
+
+    if (empty($repoPath) || empty($pattern)) {
+        jsonResponse(['error' => 'Repository path and pattern are required.'], 400);
+    }
+
+    $gitignorePath = $repoPath . DIRECTORY_SEPARATOR . '.gitignore';
+    $currentContent = file_exists($gitignorePath) ? file_get_contents($gitignorePath) : '';
+    
+    $lines = explode("\n", $currentContent);
+    $alreadyExists = false;
+    foreach ($lines as $line) {
+        if (trim($line) === $pattern) {
+            $alreadyExists = true;
+            break;
+        }
+    }
+
+    if (!$alreadyExists) {
+        $newContent = rtrim($currentContent, "\r\n");
+        $newContent .= ($newContent ? "\n" : "") . $pattern . "\n";
+        file_put_contents($gitignorePath, $newContent);
+    }
+
+    jsonResponse(['success' => true, 'pattern' => $pattern]);
+    exit;
 }
 
 // POST /api/stage

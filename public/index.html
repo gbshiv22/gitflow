@@ -160,12 +160,15 @@
     
     <!-- Left Sidebar: Changes & Staging -->
     <aside class="left-pane">
-      <div class="pane-header">
+      <div class="pane-header" id="changesHeader">
         <div class="d-flex align-items-center gap-2">
           <input type="checkbox" id="masterStageCheckbox" class="form-check-input mt-0" title="Stage / Unstage All">
           <span style="font-weight: 600;">Changes (<span id="changesCount">0</span>)</span>
         </div>
-        <small class="text-muted" id="statusSummaryText">Clean</small>
+        <div class="d-flex align-items-center gap-1">
+          <small class="text-muted" id="statusSummaryText">Clean</small>
+          <button class="topbar-btn py-0 px-2" id="btnChangesHeaderMenu" title="Changes options" style="font-size: 11px; height: 24px; line-height: 22px;">•••</button>
+        </div>
       </div>
 
       <!-- Changed Files List -->
@@ -209,6 +212,16 @@
 
       <!-- Diff Viewport -->
       <div class="diff-viewport" id="diffViewport">
+        <div class="diff-file-header" id="diffFileHeader" style="display:none;">
+          <div class="d-flex align-items-center gap-2">
+            <span id="diffHeaderFileName" class="fw-semibold text-white">README.md</span>
+            <span id="diffHeaderStatusBadge" class="file-status-badge status-modified">modified</span>
+          </div>
+          <div class="d-flex align-items-center gap-1">
+            <button class="btn btn-sm btn-outline-danger py-0 px-2" id="btnDiffDiscard" style="font-size: 11px; height: 24px;">Discard changes</button>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnDiffOpenVSCode" style="font-size: 11px; height: 24px;">Open in VS Code</button>
+          </div>
+        </div>
         <div class="p-4 text-center text-muted" id="diffEmptyState">
           Select a file on the left to preview its diff.
         </div>
@@ -322,6 +335,61 @@
       <div class="custom-alert-footer">
         <button type="button" class="btn btn-primary btn-sm px-3" id="btnCustomAlertOk">OK</button>
         <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnCustomAlertCancel" style="display: none;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom File Context Menu (GitHub Desktop look & feel) -->
+  <div class="custom-context-menu" id="fileContextMenu" style="display: none;">
+    <div class="context-menu-item text-danger" id="ctxDiscardFile">
+      <span class="me-2">🗑️</span> Discard changes...
+    </div>
+    <div class="context-menu-item" id="ctxIgnoreFile">
+      <span class="me-2">🙈</span> Ignore file (add to .gitignore)
+    </div>
+    <div class="context-menu-item" id="ctxIgnoreExt">
+      <span class="me-2">🙈</span> Ignore all matching extension
+    </div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="ctxCopyPath">
+      <span class="me-2">📋</span> Copy full path
+    </div>
+    <div class="context-menu-item" id="ctxCopyRelativePath">
+      <span class="me-2">📋</span> Copy relative path
+    </div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="ctxShowInExplorer">
+      <span class="me-2">📁</span> Show in Explorer
+    </div>
+    <div class="context-menu-item" id="ctxOpenInVSCode">
+      <span class="me-2">💻</span> Open in Visual Studio Code
+    </div>
+  </div>
+
+  <!-- Custom Changes Header Context Menu -->
+  <div class="custom-context-menu" id="changesHeaderContextMenu" style="display: none;">
+    <div class="context-menu-item text-danger" id="ctxDiscardAll">
+      <span class="me-2">🗑️</span> Discard all changes...
+    </div>
+    <div class="context-menu-item" id="ctxStashAll">
+      <span class="me-2">📦</span> Stash all changes
+    </div>
+  </div>
+
+  <!-- Discard Confirmation Modal -->
+  <div class="modal-backdrop-custom" id="discardConfirmModalBackdrop">
+    <div class="custom-alert-dialog" style="width: 440px;">
+      <div class="custom-alert-header">
+        <span class="custom-alert-title" id="discardModalTitle">Discard changes?</span>
+        <button type="button" class="topbar-btn" id="btnCloseDiscardModal" style="padding: 2px 7px;">✕</button>
+      </div>
+      <div class="custom-alert-body">
+        <p class="text-white mb-2" id="discardModalMessage">Are you sure you want to discard changes in this file?</p>
+        <div class="text-danger small" style="font-size: 11px; line-height: 1.4;">⚠️ These in-progress changes cannot be restored once discarded.</div>
+      </div>
+      <div class="custom-alert-footer">
+        <button type="button" class="btn btn-danger btn-sm px-3" id="btnConfirmDiscard">Discard changes</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnCancelDiscard">Cancel</button>
       </div>
     </div>
   </div>

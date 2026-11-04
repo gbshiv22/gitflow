@@ -918,4 +918,88 @@ body {
   gap: 8px;
 }
 
+/* Custom Context Menu (GitHub Desktop look & feel) */
+.custom-context-menu {
+  position: fixed;
+  background-color: #161b22;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  padding: 4px 0;
+  z-index: 3000;
+  min-width: 210px;
+  animation: modalFadeIn 0.1s ease-out;
+  font-size: 12px;
+}
+
+.context-menu-item {
+  padding: 7px 14px;
+  cursor: pointer;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  transition: background-color 0.1s, color 0.1s;
+}
+
+.context-menu-item:hover {
+  background-color: #21262d;
+  color: #fff;
+}
+
+.context-menu-item.text-danger:hover {
+  background-color: rgba(248, 81, 73, 0.15);
+  color: #f85149;
+}
+
+.context-menu-divider {
+  height: 1px;
+  background-color: var(--border-color);
+  margin: 4px 0;
+}
+
+/* Diff View Header & Binary Preview */
+.diff-file-header {
+  height: 42px;
+  padding: 0 16px;
+  background-color: #161b22;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.diff-binary-card {
+  margin: 40px auto;
+  padding: 30px 24px;
+  max-width: 460px;
+  background-color: #161b22;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.diff-image-preview-container {
+  padding: 24px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-image: linear-gradient(45deg, #161b22 25%, transparent 25%), linear-gradient(-45deg, #161b22 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #161b22 75%), linear-gradient(-45deg, transparent 75%, #161b22 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+  background-color: #0d1117;
+  border: 1px solid var(--border-color);
+  margin: 16px;
+  border-radius: 6px;
+}
+
+.diff-image-preview {
+  max-width: 90%;
+  max-height: 420px;
+  object-fit: contain;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  border-radius: 4px;
+}
+
+
 

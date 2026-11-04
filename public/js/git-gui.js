@@ -20,6 +20,8 @@ class GitGui {
     this.previousDockBeforeFullscreen = this.dockPosition === 'fullscreen' ? 'bottom' : this.dockPosition;
     this.pendingSwitchTarget = null;
     this.currentBranchStashRef = null;
+    this.contextTargetFile = null;
+    this.discardTarget = null;
 
     this.initElements();
     this.bindEvents();
@@ -163,7 +165,37 @@ class GitGui {
       stashNoticeContainer: document.getElementById('stashNoticeContainer'),
       stashNoticeText: document.getElementById('stashNoticeText'),
       btnRestoreStash: document.getElementById('btnRestoreStash'),
-      btnDiscardStash: document.getElementById('btnDiscardStash')
+      btnDiscardStash: document.getElementById('btnDiscardStash'),
+
+      // Context Menus & Discard Elements (GitHub Desktop features)
+      changesHeader: document.getElementById('changesHeader'),
+      btnChangesHeaderMenu: document.getElementById('btnChangesHeaderMenu'),
+      fileContextMenu: document.getElementById('fileContextMenu'),
+      changesHeaderContextMenu: document.getElementById('changesHeaderContextMenu'),
+      ctxDiscardFile: document.getElementById('ctxDiscardFile'),
+      ctxIgnoreFile: document.getElementById('ctxIgnoreFile'),
+      ctxIgnoreExt: document.getElementById('ctxIgnoreExt'),
+      ctxCopyPath: document.getElementById('ctxCopyPath'),
+      ctxCopyRelativePath: document.getElementById('ctxCopyRelativePath'),
+      ctxShowInExplorer: document.getElementById('ctxShowInExplorer'),
+      ctxOpenInVSCode: document.getElementById('ctxOpenInVSCode'),
+      ctxDiscardAll: document.getElementById('ctxDiscardAll'),
+      ctxStashAll: document.getElementById('ctxStashAll'),
+
+      // Discard Confirmation Modal
+      discardConfirmModalBackdrop: document.getElementById('discardConfirmModalBackdrop'),
+      discardModalTitle: document.getElementById('discardModalTitle'),
+      discardModalMessage: document.getElementById('discardModalMessage'),
+      btnConfirmDiscard: document.getElementById('btnConfirmDiscard'),
+      btnCancelDiscard: document.getElementById('btnCancelDiscard'),
+      btnCloseDiscardModal: document.getElementById('btnCloseDiscardModal'),
+
+      // Diff File Header
+      diffFileHeader: document.getElementById('diffFileHeader'),
+      diffHeaderFileName: document.getElementById('diffHeaderFileName'),
+      diffHeaderStatusBadge: document.getElementById('diffHeaderStatusBadge'),
+      btnDiffDiscard: document.getElementById('btnDiffDiscard'),
+      btnDiffOpenVSCode: document.getElementById('btnDiffOpenVSCode')
     };
   }
 
@@ -276,6 +308,10 @@ class GitGui {
         if (this.dom.customAlertModalBackdrop && this.dom.customAlertModalBackdrop.classList.contains('show')) {
           this.dom.customAlertModalBackdrop.classList.remove('show');
         }
+        if (this.dom.discardConfirmModalBackdrop && this.dom.discardConfirmModalBackdrop.classList.contains('show')) {
+          this.closeDiscardModal();
+        }
+        this.closeContextMenus();
         document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
       }
       if (e.key === 'F5') {
@@ -447,6 +483,113 @@ class GitGui {
     }
     if (this.dom.btnDiscardStash) {
       this.dom.btnDiscardStash.addEventListener('click', () => this.discardStash());
+    }
+
+    // Context Menu Global Dismiss
+    document.addEventListener('click', () => this.closeContextMenus());
+
+    // Changes Header Context Menu trigger
+    if (this.dom.btnChangesHeaderMenu) {
+      this.dom.btnChangesHeaderMenu.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = this.dom.btnChangesHeaderMenu.getBoundingClientRect();
+        this.showChangesHeaderContextMenu(rect.left - 120, rect.bottom + 4);
+      });
+    }
+    if (this.dom.changesHeader) {
+      this.dom.changesHeader.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        this.showChangesHeaderContextMenu(e.clientX, e.clientY);
+      });
+    }
+
+    // File Context Menu Item Actions
+    if (this.dom.ctxDiscardFile) {
+      this.dom.ctxDiscardFile.addEventListener('click', () => {
+        if (this.contextTargetFile) this.openDiscardModal(this.contextTargetFile);
+      });
+    }
+    if (this.dom.ctxIgnoreFile) {
+      this.dom.ctxIgnoreFile.addEventListener('click', () => {
+        if (this.contextTargetFile) this.ignoreFile(this.contextTargetFile.path);
+      });
+    }
+    if (this.dom.ctxIgnoreExt) {
+      this.dom.ctxIgnoreExt.addEventListener('click', () => {
+        if (this.contextTargetFile) {
+          const parts = this.contextTargetFile.path.split('.');
+          if (parts.length > 1) {
+            this.ignoreFile('*.' + parts.pop());
+          }
+        }
+      });
+    }
+    if (this.dom.ctxCopyPath) {
+      this.dom.ctxCopyPath.addEventListener('click', () => {
+        if (this.contextTargetFile && this.currentRepo) {
+          navigator.clipboard.writeText(this.currentRepo + '\\' + this.contextTargetFile.path.replace(/\//g, '\\'));
+        }
+      });
+    }
+    if (this.dom.ctxCopyRelativePath) {
+      this.dom.ctxCopyRelativePath.addEventListener('click', () => {
+        if (this.contextTargetFile) {
+          navigator.clipboard.writeText(this.contextTargetFile.path);
+        }
+      });
+    }
+    if (this.dom.ctxShowInExplorer) {
+      this.dom.ctxShowInExplorer.addEventListener('click', () => {
+        this.openExternal('explorer');
+      });
+    }
+    if (this.dom.ctxOpenInVSCode) {
+      this.dom.ctxOpenInVSCode.addEventListener('click', () => {
+        this.openExternal('vscode');
+      });
+    }
+
+    // Header Context Menu Item Actions
+    if (this.dom.ctxDiscardAll) {
+      this.dom.ctxDiscardAll.addEventListener('click', () => {
+        this.openDiscardModal(null);
+      });
+    }
+    if (this.dom.ctxStashAll) {
+      this.dom.ctxStashAll.addEventListener('click', () => {
+        this.stashAllChanges();
+      });
+    }
+
+    // Discard Confirmation Modal Buttons
+    if (this.dom.btnCloseDiscardModal) {
+      this.dom.btnCloseDiscardModal.addEventListener('click', () => this.closeDiscardModal());
+    }
+    if (this.dom.btnCancelDiscard) {
+      this.dom.btnCancelDiscard.addEventListener('click', () => this.closeDiscardModal());
+    }
+    if (this.dom.discardConfirmModalBackdrop) {
+      this.dom.discardConfirmModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === this.dom.discardConfirmModalBackdrop) {
+          this.closeDiscardModal();
+        }
+      });
+    }
+    if (this.dom.btnConfirmDiscard) {
+      this.dom.btnConfirmDiscard.addEventListener('click', () => this.executeDiscard());
+    }
+
+    // Diff Header Actions
+    if (this.dom.btnDiffDiscard) {
+      this.dom.btnDiffDiscard.addEventListener('click', () => {
+        if (this.selectedFile) this.openDiscardModal(this.selectedFile);
+      });
+    }
+    if (this.dom.btnDiffOpenVSCode) {
+      this.dom.btnDiffOpenVSCode.addEventListener('click', () => {
+        this.openExternal('vscode');
+      });
     }
 
     // Slide-up drawer toggles
@@ -776,6 +919,13 @@ class GitGui {
         this.loadFileDiff(file);
       });
 
+      // Context menu on right click
+      item.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.showFileContextMenu(e.clientX, e.clientY, file);
+      });
+
       this.dom.fileListContainer.appendChild(item);
     });
   }
@@ -817,20 +967,64 @@ class GitGui {
   async loadFileDiff(file) {
     this.dom.diffEmptyState.style.display = 'none';
     this.dom.diffContent.style.display = 'block';
-    this.dom.diffContent.innerHTML = '<div class="p-3 text-muted">Loading diff...</div>';
+    if (this.dom.diffFileHeader) {
+      this.dom.diffFileHeader.style.display = 'flex';
+      this.dom.diffHeaderFileName.textContent = file.path;
+      this.dom.diffHeaderStatusBadge.className = `file-status-badge status-${file.status}`;
+      this.dom.diffHeaderStatusBadge.textContent = file.status;
+    }
+    this.dom.diffContent.innerHTML = '<div class="p-3 text-muted">Loading preview...</div>';
 
     try {
       const res = await fetch(`/api/diff?path=${encodeURIComponent(this.currentRepo)}&file=${encodeURIComponent(file.path)}&staged=${file.staged ? 1 : 0}`);
-      const data = await res.json();
-      this.renderDiff(data.diff, file.path);
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        this.dom.diffContent.innerHTML = `<div class="p-4 text-center text-muted">Unable to parse diff output.</div>`;
+        return;
+      }
+      this.renderDiff(data, file.path);
     } catch (err) {
       this.dom.diffContent.innerHTML = `<div class="p-3 text-danger">Failed to load diff: ${err.message}</div>`;
     }
   }
 
-  renderDiff(rawDiff, filePath) {
+  renderDiff(data, filePath) {
+    if (data.is_image && data.image_url) {
+      this.dom.diffContent.innerHTML = `
+        <div class="diff-image-preview-container">
+          <img src="${data.image_url}" class="diff-image-preview" alt="${this.escapeHtml(filePath)}">
+        </div>
+      `;
+      return;
+    }
+
+    if (data.is_binary) {
+      this.dom.diffContent.innerHTML = `
+        <div class="diff-binary-card">
+          <div style="font-size: 36px; margin-bottom: 8px;">📦</div>
+          <div style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 6px;">Binary file not shown</div>
+          <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+            GitFlow Desktop cannot display visual diffs for binary files (<b>${this.escapeHtml(filePath)}</b>).
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const rawDiff = data.diff || '';
     if (!rawDiff || !rawDiff.trim()) {
-      this.dom.diffContent.innerHTML = `<div class="p-4 text-center text-muted">No visual changes to display for <b>${filePath}</b>.</div>`;
+      this.dom.diffContent.innerHTML = `
+        <div class="diff-binary-card">
+          <div style="font-size: 36px; margin-bottom: 8px;">📝</div>
+          <div style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 6px;">No changes to display</div>
+          <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+            The file <b>${this.escapeHtml(filePath)}</b> is clean or empty in working copy.
+          </div>
+        </div>
+      `;
       return;
     }
 
@@ -884,6 +1078,143 @@ class GitGui {
     this.dom.diffEmptyState.style.display = 'block';
     this.dom.diffContent.style.display = 'none';
     this.dom.diffContent.innerHTML = '';
+    if (this.dom.diffFileHeader) {
+      this.dom.diffFileHeader.style.display = 'none';
+    }
+  }
+
+  closeContextMenus() {
+    if (this.dom.fileContextMenu) this.dom.fileContextMenu.style.display = 'none';
+    if (this.dom.changesHeaderContextMenu) this.dom.changesHeaderContextMenu.style.display = 'none';
+  }
+
+  showFileContextMenu(x, y, file) {
+    this.contextTargetFile = file;
+    if (!this.dom.fileContextMenu) return;
+    if (this.dom.changesHeaderContextMenu) this.dom.changesHeaderContextMenu.style.display = 'none';
+
+    const ext = file.path.split('.').pop();
+    if (this.dom.ctxIgnoreExt) {
+      if (ext && ext !== file.path) {
+        this.dom.ctxIgnoreExt.style.display = 'flex';
+        this.dom.ctxIgnoreExt.innerHTML = `<span class="me-2">🙈</span> Ignore all <b>.${this.escapeHtml(ext)}</b> files`;
+      } else {
+        this.dom.ctxIgnoreExt.style.display = 'none';
+      }
+    }
+
+    this.dom.fileContextMenu.style.left = `${Math.min(window.innerWidth - 230, x)}px`;
+    this.dom.fileContextMenu.style.top = `${Math.min(window.innerHeight - 280, y)}px`;
+    this.dom.fileContextMenu.style.display = 'block';
+  }
+
+  showChangesHeaderContextMenu(x, y) {
+    if (!this.dom.changesHeaderContextMenu) return;
+    if (this.dom.fileContextMenu) this.dom.fileContextMenu.style.display = 'none';
+
+    this.dom.changesHeaderContextMenu.style.left = `${Math.min(window.innerWidth - 220, x)}px`;
+    this.dom.changesHeaderContextMenu.style.top = `${Math.min(window.innerHeight - 150, y)}px`;
+    this.dom.changesHeaderContextMenu.style.display = 'block';
+  }
+
+  openDiscardModal(file = null) {
+    this.closeContextMenus();
+    this.discardTarget = file;
+
+    if (file) {
+      this.dom.discardModalTitle.textContent = `Discard changes in ${file.name}?`;
+      this.dom.discardModalMessage.innerHTML = `Are you sure you want to discard all changes in <b>${this.escapeHtml(file.path)}</b>?`;
+      this.dom.btnConfirmDiscard.textContent = 'Discard changes';
+    } else {
+      const count = this.files.length;
+      this.dom.discardModalTitle.textContent = `Discard all ${count} changes?`;
+      this.dom.discardModalMessage.innerHTML = `Are you sure you want to discard all <b>${count} changed files</b>?`;
+      this.dom.btnConfirmDiscard.textContent = `Discard all ${count} changes`;
+    }
+
+    if (this.dom.discardConfirmModalBackdrop) {
+      this.dom.discardConfirmModalBackdrop.classList.add('show');
+    }
+  }
+
+  closeDiscardModal() {
+    this.discardTarget = null;
+    if (this.dom.discardConfirmModalBackdrop) {
+      this.dom.discardConfirmModalBackdrop.classList.remove('show');
+    }
+  }
+
+  async executeDiscard() {
+    const target = this.discardTarget;
+    this.closeDiscardModal();
+    this.setGlobalBusy(true);
+
+    try {
+      const body = target ? { path: this.currentRepo, file: target.path } : { path: this.currentRepo, all: true };
+      const res = await fetch('/api/discard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (target && this.selectedFile && this.selectedFile.path === target.path) {
+          this.selectedFile = null;
+          this.clearDiff();
+        } else if (!target) {
+          this.selectedFile = null;
+          this.clearDiff();
+        }
+        await this.refreshStatus();
+      } else {
+        await this.showAlert(data.output || 'Unable to discard changes.', 'Discard Failed');
+      }
+    } catch (err) {
+      await this.showAlert(err.message, 'Discard Error');
+    } finally {
+      this.setGlobalBusy(false);
+    }
+  }
+
+  async ignoreFile(pattern) {
+    this.closeContextMenus();
+    if (!pattern || !this.currentRepo) return;
+    try {
+      const res = await fetch('/api/ignore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: this.currentRepo, pattern: pattern })
+      });
+      const data = await res.json();
+      if (data.success) {
+        await this.refreshStatus();
+      }
+    } catch (err) {
+      await this.showAlert(err.message, 'Ignore Error');
+    }
+  }
+
+  async stashAllChanges() {
+    this.closeContextMenus();
+    if (!this.files.length || !this.currentRepo) return;
+    this.setGlobalBusy(true);
+    try {
+      const res = await fetch('/api/branch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: this.currentRepo,
+          branch: this.currentBranch,
+          strategy: 'leave',
+          current_branch: this.currentBranch
+        })
+      });
+      await this.refreshStatus();
+    } catch (err) {
+      await this.showAlert(err.message, 'Stash Error');
+    } finally {
+      this.setGlobalBusy(false);
+    }
   }
 
   validateCommitButton() {
