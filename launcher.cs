@@ -17,7 +17,7 @@ namespace GitFlowDesktop
         private static string _runtimeDir = null;
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -28,19 +28,35 @@ namespace GitFlowDesktop
             try
             {
                 // 1. Determine runtime directory:
-                // Priority A: Dev mode in current directory (e.g., running from project root)
+                // Check if explicit dev mode requested via --dev argument
+                bool forceDevMode = false;
+                if (args != null)
+                {
+                    foreach (string arg in args)
+                    {
+                        if (arg.Equals("--dev", StringComparison.OrdinalIgnoreCase))
+                        {
+                            forceDevMode = true;
+                            break;
+                        }
+                    }
+                }
+
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
                 string parentDir = Directory.GetParent(baseDir) != null ? Directory.GetParent(baseDir).FullName.TrimEnd('\\') : null;
 
-                bool isDevCurrent = File.Exists(Path.Combine(baseDir, "server.php")) &&
+                bool isDevCurrent = forceDevMode &&
+                                    File.Exists(Path.Combine(baseDir, "server.php")) &&
                                     Directory.Exists(Path.Combine(baseDir, "public")) &&
                                     (File.Exists(Path.Combine(baseDir, "bin", "php", "php.exe")) || File.Exists(Path.Combine(baseDir, "bin", "php.exe")));
 
-                // Priority B: Dev mode when executable is run from dist\ folder inside the project
-                bool isDevParent = parentDir != null &&
+                bool isDevParent = forceDevMode && parentDir != null &&
                                    File.Exists(Path.Combine(parentDir, "server.php")) &&
                                    Directory.Exists(Path.Combine(parentDir, "public")) &&
                                    (File.Exists(Path.Combine(parentDir, "bin", "php", "php.exe")) || File.Exists(Path.Combine(parentDir, "bin", "php.exe")));
+
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string appDir = Path.Combine(localAppData, "GitFlowDesktop");
 
                 if (isDevCurrent)
                 {
@@ -52,12 +68,11 @@ namespace GitFlowDesktop
                 }
                 else
                 {
-                    // Priority C: Standalone mode on another PC or outside source repository.
-                    // Extract embedded PHP runtime and code to %LOCALAPPDATA%\GitFlowDesktop\runtime
-                    string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                    string appDir = Path.Combine(localAppData, "GitFlowDesktop");
+                    // Isolated Standalone Mode:
+                    // Extract embedded PHP runtime and server files into %LOCALAPPDATA%\GitFlowDesktop\runtime.
+                    // This guarantees that switching branches in any repository (including gitflow-hub_4 itself)
+                    // will NEVER modify, lock, or delete the running application server files!
                     _runtimeDir = Path.Combine(appDir, "runtime");
-
                     EnsureRuntimeExtracted(_runtimeDir);
                 }
 
@@ -97,7 +112,7 @@ namespace GitFlowDesktop
                 StartPhpBackend(phpPath, _runtimeDir, publicDir, serverScript);
 
                 // 6. Wait for PHP web server socket
-                bool serverReady = WaitForPort(Host, Port, 6000);
+                bool serverReady = WaitForPort(Host, Port, 8000);
                 if (!serverReady)
                 {
                     MessageBox.Show(
@@ -108,9 +123,17 @@ namespace GitFlowDesktop
                     );
                 }
 
-                // 7. Launch Microsoft Edge in native App Mode
+                // 7. Launch Microsoft Edge in native standalone App Mode
+                // Using an isolated --user-data-dir ensures that Edge stays running as an independent process
+                // rather than immediately exiting/handing off to an existing background Edge browser instance!
+                string edgeUserDataDir = Path.Combine(appDir, "EdgeProfile");
+                if (!Directory.Exists(edgeUserDataDir))
+                {
+                    Directory.CreateDirectory(edgeUserDataDir);
+                }
+
                 string appUrl = string.Format("http://{0}:{1}", Host, Port);
-                string edgeArgs = string.Format("--app=\"{0}\" --window-size=1280,820", appUrl);
+                string edgeArgs = string.Format("--app=\"{0}\" --window-size=1280,820 --user-data-dir=\"{1}\" --no-first-run --no-default-browser-check", appUrl, edgeUserDataDir);
 
                 ProcessStartInfo edgePsi = new ProcessStartInfo
                 {

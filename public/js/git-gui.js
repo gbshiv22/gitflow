@@ -452,10 +452,35 @@ class GitGui {
     }
   }
 
+  setGlobalBusy(busy) {
+    if (this.dom.repoDropdownBtn) this.dom.repoDropdownBtn.disabled = busy;
+    if (this.dom.branchDropdownBtn) this.dom.branchDropdownBtn.disabled = busy;
+    if (this.dom.btnRefreshStatus) this.dom.btnRefreshStatus.disabled = busy;
+    if (this.dom.btnSyncFetch) this.dom.btnSyncFetch.disabled = busy;
+    if (this.dom.btnSyncPull) this.dom.btnSyncPull.disabled = busy;
+    if (this.dom.btnSyncPush) this.dom.btnSyncPush.disabled = busy;
+  }
+
   async switchRepository(path) {
+    if (this.isSwitchingRepo) return;
+    this.isSwitchingRepo = true;
+    document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+    this.setGlobalBusy(true);
+
+    const prevRepoName = this.dom.currentRepoName.textContent;
+    this.dom.currentRepoName.innerHTML = `<span class="btn-spinner me-1"></span> Opening...`;
+
     try {
       const res = await fetch(`/api/repo-info?path=${encodeURIComponent(path)}`);
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        const clean = text.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+        throw new Error(clean || 'Server returned invalid response');
+      }
+
       if (data.is_repo) {
         this.currentRepo = data.root_path;
         localStorage.setItem('gitflow_active_repo', this.currentRepo);
@@ -466,9 +491,14 @@ class GitGui {
         await this.loadUserProfile();
       } else {
         alert(data.error || 'The specified folder is not a valid Git repository.');
+        this.dom.currentRepoName.textContent = prevRepoName;
       }
     } catch (err) {
       alert('Error switching repository: ' + err.message);
+      this.dom.currentRepoName.textContent = prevRepoName;
+    } finally {
+      this.isSwitchingRepo = false;
+      this.setGlobalBusy(false);
     }
   }
 
@@ -744,11 +774,15 @@ class GitGui {
   }
 
   async handleSync(action) {
-    try {
-      const btn = action === 'fetch' ? this.dom.btnSyncFetch : (action === 'pull' ? this.dom.btnSyncPull : this.dom.btnSyncPush);
-      const originalText = btn.innerHTML;
-      btn.textContent = `${action}...`;
+    if (this.isSyncing) return;
+    this.isSyncing = true;
+    this.setGlobalBusy(true);
 
+    const btn = action === 'fetch' ? this.dom.btnSyncFetch : (action === 'pull' ? this.dom.btnSyncPull : this.dom.btnSyncPush);
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = `<span class="btn-spinner me-1"></span> ${action}...`;
+
+    try {
       const res = await fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -758,26 +792,44 @@ class GitGui {
         })
       });
 
-      const data = await res.json();
-      btn.innerHTML = originalText;
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        const clean = text.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+        throw new Error(clean || 'Server returned invalid response');
+      }
+
+      btn.innerHTML = originalHtml;
 
       if (data.exit_code !== 0) {
         alert(`${action} output:\n` + (data.output || 'No output'));
       }
       await this.refreshStatus();
     } catch (err) {
+      btn.innerHTML = originalHtml;
       alert(`Sync ${action} failed: ` + err.message);
+    } finally {
+      this.isSyncing = false;
+      this.setGlobalBusy(false);
     }
   }
 
   async loadBranches() {
     try {
       const res = await fetch(`/api/branches?path=${encodeURIComponent(this.currentRepo)}`);
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        return;
+      }
       this.branches = data;
       this.dom.branchListItems.innerHTML = '';
 
-      data.local.forEach(b => {
+      (data.local || []).forEach(b => {
         const item = document.createElement('li');
         const link = document.createElement('a');
         link.className = 'dropdown-item d-flex align-items-center justify-content-between';
@@ -799,6 +851,16 @@ class GitGui {
   }
 
   async switchBranch(branchName) {
+    if (this.currentBranch === branchName || this.isSwitchingBranch) return;
+    this.isSwitchingBranch = true;
+
+    // Immediately close dropdown
+    document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+    this.setGlobalBusy(true);
+
+    const prevBranchText = this.dom.currentBranchName.textContent;
+    this.dom.currentBranchName.innerHTML = `<span class="btn-spinner me-1"></span> Switching...`;
+
     try {
       const res = await fetch('/api/branch', {
         method: 'POST',
@@ -809,19 +871,40 @@ class GitGui {
           create: false
         })
       });
-      const data = await res.json();
+
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        const clean = text.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+        throw new Error(clean || 'Server returned invalid response');
+      }
+
       if (data.exit_code === 0) {
         await this.refreshStatus();
         await this.loadBranches();
       } else {
-        alert('Could not switch branch:\n' + data.output);
+        alert('Could not switch branch:\n' + (data.output || data.error || 'Unknown error'));
+        this.dom.currentBranchName.textContent = prevBranchText;
       }
     } catch (err) {
       alert('Error switching branch: ' + err.message);
+      this.dom.currentBranchName.textContent = prevBranchText;
+    } finally {
+      this.isSwitchingBranch = false;
+      this.setGlobalBusy(false);
     }
   }
 
   async createNewBranch(branchName) {
+    if (this.isSwitchingBranch) return;
+    this.isSwitchingBranch = true;
+    this.setGlobalBusy(true);
+
+    const prevBranchText = this.dom.currentBranchName.textContent;
+    this.dom.currentBranchName.innerHTML = `<span class="btn-spinner me-1"></span> Creating...`;
+
     try {
       const res = await fetch('/api/branch', {
         method: 'POST',
@@ -832,15 +915,29 @@ class GitGui {
           create: true
         })
       });
-      const data = await res.json();
+
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        const clean = text.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+        throw new Error(clean || 'Server returned invalid response');
+      }
+
       if (data.exit_code === 0) {
         await this.refreshStatus();
         await this.loadBranches();
       } else {
-        alert('Branch creation failed:\n' + data.output);
+        alert('Branch creation failed:\n' + (data.output || data.error || 'Unknown error'));
+        this.dom.currentBranchName.textContent = prevBranchText;
       }
     } catch (err) {
       alert('Error creating branch: ' + err.message);
+      this.dom.currentBranchName.textContent = prevBranchText;
+    } finally {
+      this.isSwitchingBranch = false;
+      this.setGlobalBusy(false);
     }
   }
 
