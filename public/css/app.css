@@ -969,6 +969,114 @@ body {
   font-size: 13px;
 }
 
+/* Diff Options Popover (GitHub Desktop exact styling) */
+.diff-options-popover {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  width: 250px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+  z-index: 2500;
+  padding: 12px 14px;
+  animation: modalFadeIn 0.12s ease-out;
+  text-align: left;
+}
+
+.diff-options-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: #fff;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 6px;
+}
+
+.diff-options-section {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.diff-options-section-label {
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+
+.diff-options-help {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.35;
+  padding-left: 20px;
+}
+
+/* Side-by-Side Split Diff */
+.split-diff-wrapper {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.split-diff-row {
+  display: flex;
+  width: 100%;
+  line-height: 19px;
+  font-size: 12px;
+}
+
+.split-diff-pane {
+  flex: 1;
+  width: 50%;
+  min-width: 0;
+  display: flex;
+  white-space: pre;
+}
+
+.split-diff-pane.left-pane {
+  border-right: 1px solid var(--border-color);
+}
+
+.split-diff-pane .diff-line-num {
+  width: 44px;
+  min-width: 44px;
+  flex-shrink: 0;
+  color: #484f58;
+  text-align: right;
+  padding-right: 8px;
+  user-select: none;
+  background-color: rgba(0, 0, 0, 0.18);
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.split-diff-pane .diff-line-content {
+  flex: 1;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.split-diff-empty {
+  background-color: rgba(0, 0, 0, 0.22);
+}
+
+.split-diff-hunk {
+  width: 100%;
+  background-color: var(--diff-hunk-bg);
+  color: var(--diff-hunk-text);
+  font-weight: bold;
+  padding: 3px 12px;
+  border-top: 1px solid rgba(56, 139, 253, 0.2);
+  border-bottom: 1px solid rgba(56, 139, 253, 0.2);
+}
+
 .diff-binary-card {
   margin: 40px auto;
   padding: 30px 24px;

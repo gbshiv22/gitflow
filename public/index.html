@@ -217,9 +217,48 @@
             <span id="diffHeaderFileName" class="fw-semibold text-white">README.md</span>
             <span id="diffHeaderStatusBadge" class="file-status-badge status-modified">modified</span>
           </div>
-          <div class="d-flex align-items-center gap-1">
+          <div class="d-flex align-items-center gap-1 position-relative">
             <button class="btn btn-sm btn-outline-danger py-0 px-2" id="btnDiffDiscard" style="font-size: 11px; height: 24px;">Discard changes</button>
             <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnDiffOpenVSCode" style="font-size: 11px; height: 24px;">Open in VS Code</button>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2 d-flex align-items-center gap-1" id="btnDiffOptions" title="Diff Options" style="font-size: 11px; height: 24px;">
+              <span>⚙️</span> <span style="font-size: 8px;">▼</span>
+            </button>
+
+            <!-- Diff Options Popover (GitHub Desktop Experience) -->
+            <div class="diff-options-popover" id="diffOptionsPopover" style="display: none;">
+              <div class="diff-options-title">Diff Options</div>
+              
+              <!-- Whitespace Section -->
+              <div class="diff-options-section">
+                <div class="diff-options-section-label">Whitespace</div>
+                <div class="form-check">
+                  <input class="form-check-input mt-0" type="checkbox" id="chkHideWhitespace">
+                  <label class="form-check-label text-light" for="chkHideWhitespace" style="cursor: pointer; font-size: 12px;">
+                    Hide whitespace changes
+                  </label>
+                </div>
+                <div class="diff-options-help">
+                  Interacting with individual lines or hunks will be disabled while hiding whitespace.
+                </div>
+              </div>
+
+              <!-- Diff Display Section -->
+              <div class="diff-options-section border-0 mb-0 pb-0">
+                <div class="diff-options-section-label">Diff display</div>
+                <div class="form-check mb-1">
+                  <input class="form-check-input mt-0" type="radio" name="diffDisplayRadio" id="radioDiffUnified" value="unified" checked>
+                  <label class="form-check-label text-light" for="radioDiffUnified" style="cursor: pointer; font-size: 12px;">
+                    Unified
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input mt-0" type="radio" name="diffDisplayRadio" id="radioDiffSplit" value="split">
+                  <label class="form-check-label text-light" for="radioDiffSplit" style="cursor: pointer; font-size: 12px;">
+                    Split
+                  </label>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
         <div class="p-4 text-center text-muted" id="diffEmptyState">

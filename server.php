@@ -368,6 +368,8 @@ if ($uri === '/api/diff' && $method === 'GET') {
 
     $diffText = '';
     $imageBase64 = null;
+    $hideWhitespace = !empty($_GET['hide_whitespace']) && $_GET['hide_whitespace'] !== '0';
+    $wsFlag = $hideWhitespace ? " -w --ignore-all-space" : "";
 
     if ($isImage && file_exists($fullPath) && is_file($fullPath) && filesize($fullPath) < 5 * 1024 * 1024) {
         $mime = ($ext === 'svg') ? 'image/svg+xml' : 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext);
@@ -379,9 +381,9 @@ if ($uri === '/api/diff' && $method === 'GET') {
 
     if (!$isBinary) {
         if ($staged) {
-            $cmd = "git diff --cached -- {$safeFile}";
+            $cmd = "git diff --cached{$wsFlag} -- {$safeFile}";
         } else {
-            $cmd = "git diff -- {$safeFile}";
+            $cmd = "git diff{$wsFlag} -- {$safeFile}";
         }
 
         $result = runCommand($cmd, $repoPath);
@@ -389,7 +391,7 @@ if ($uri === '/api/diff' && $method === 'GET') {
 
         // If empty, try the opposite stage mode (in case user changed staging state or both modified)
         if (empty($diffText)) {
-            $altCmd = $staged ? "git diff -- {$safeFile}" : "git diff --cached -- {$safeFile}";
+            $altCmd = $staged ? "git diff{$wsFlag} -- {$safeFile}" : "git diff --cached{$wsFlag} -- {$safeFile}";
             $altRes = runCommand($altCmd, $repoPath);
             if (!empty($altRes['output'])) {
                 $diffText = $altRes['output'];

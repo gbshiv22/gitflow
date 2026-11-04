@@ -22,6 +22,11 @@ class GitGui {
     this.currentBranchStashRef = null;
     this.contextTargetFile = null;
     this.discardTarget = null;
+    this.diffOptions = {
+      hideWhitespace: localStorage.getItem('gitflow_diff_whitespace') === 'true',
+      display: localStorage.getItem('gitflow_diff_display') || 'unified'
+    };
+    this.currentRawDiffData = null;
 
     this.initElements();
     this.bindEvents();
@@ -195,7 +200,14 @@ class GitGui {
       diffHeaderFileName: document.getElementById('diffHeaderFileName'),
       diffHeaderStatusBadge: document.getElementById('diffHeaderStatusBadge'),
       btnDiffDiscard: document.getElementById('btnDiffDiscard'),
-      btnDiffOpenVSCode: document.getElementById('btnDiffOpenVSCode')
+      btnDiffOpenVSCode: document.getElementById('btnDiffOpenVSCode'),
+
+      // Diff Options Gear Menu
+      btnDiffOptions: document.getElementById('btnDiffOptions'),
+      diffOptionsPopover: document.getElementById('diffOptionsPopover'),
+      chkHideWhitespace: document.getElementById('chkHideWhitespace'),
+      radioDiffUnified: document.getElementById('radioDiffUnified'),
+      radioDiffSplit: document.getElementById('radioDiffSplit')
     };
   }
 
@@ -310,6 +322,9 @@ class GitGui {
         }
         if (this.dom.discardConfirmModalBackdrop && this.dom.discardConfirmModalBackdrop.classList.contains('show')) {
           this.closeDiscardModal();
+        }
+        if (this.dom.diffOptionsPopover) {
+          this.dom.diffOptionsPopover.style.display = 'none';
         }
         this.closeContextMenus();
         document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
@@ -589,6 +604,58 @@ class GitGui {
     if (this.dom.btnDiffOpenVSCode) {
       this.dom.btnDiffOpenVSCode.addEventListener('click', () => {
         this.openExternal('vscode');
+      });
+    }
+
+    // Diff Options Popover
+    if (this.dom.btnDiffOptions) {
+      this.dom.btnDiffOptions.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.dom.diffOptionsPopover) {
+          const isShown = this.dom.diffOptionsPopover.style.display === 'block';
+          this.dom.diffOptionsPopover.style.display = isShown ? 'none' : 'block';
+        }
+      });
+    }
+    if (this.dom.diffOptionsPopover) {
+      this.dom.diffOptionsPopover.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+    }
+    if (this.dom.chkHideWhitespace) {
+      this.dom.chkHideWhitespace.checked = this.diffOptions.hideWhitespace;
+      this.dom.chkHideWhitespace.addEventListener('change', () => {
+        this.diffOptions.hideWhitespace = this.dom.chkHideWhitespace.checked;
+        localStorage.setItem('gitflow_diff_whitespace', this.diffOptions.hideWhitespace);
+        if (this.selectedFile) {
+          this.loadFileDiff(this.selectedFile);
+        }
+      });
+    }
+    if (this.dom.radioDiffUnified && this.dom.radioDiffSplit) {
+      if (this.diffOptions.display === 'split') {
+        this.dom.radioDiffSplit.checked = true;
+      } else {
+        this.dom.radioDiffUnified.checked = true;
+      }
+
+      this.dom.radioDiffUnified.addEventListener('change', () => {
+        if (this.dom.radioDiffUnified.checked) {
+          this.diffOptions.display = 'unified';
+          localStorage.setItem('gitflow_diff_display', 'unified');
+          if (this.selectedFile && this.currentRawDiffData) {
+            this.renderDiff(this.currentRawDiffData, this.selectedFile.path);
+          }
+        }
+      });
+      this.dom.radioDiffSplit.addEventListener('change', () => {
+        if (this.dom.radioDiffSplit.checked) {
+          this.diffOptions.display = 'split';
+          localStorage.setItem('gitflow_diff_display', 'split');
+          if (this.selectedFile && this.currentRawDiffData) {
+            this.renderDiff(this.currentRawDiffData, this.selectedFile.path);
+          }
+        }
       });
     }
 
@@ -976,7 +1043,8 @@ class GitGui {
     this.dom.diffContent.innerHTML = '<div class="p-3 text-muted">Loading preview...</div>';
 
     try {
-      const res = await fetch(`/api/diff?path=${encodeURIComponent(this.currentRepo)}&file=${encodeURIComponent(file.path)}&staged=${file.staged ? 1 : 0}`);
+      const wsParam = this.diffOptions.hideWhitespace ? '&hide_whitespace=1' : '';
+      const res = await fetch(`/api/diff?path=${encodeURIComponent(this.currentRepo)}&file=${encodeURIComponent(file.path)}&staged=${file.staged ? 1 : 0}${wsParam}`);
       const text = await res.text();
       let data;
       try {
@@ -985,6 +1053,7 @@ class GitGui {
         this.dom.diffContent.innerHTML = `<div class="p-4 text-center text-muted">Unable to parse diff output.</div>`;
         return;
       }
+      this.currentRawDiffData = data;
       this.renderDiff(data, file.path);
     } catch (err) {
       this.dom.diffContent.innerHTML = `<div class="p-3 text-danger">Failed to load diff: ${err.message}</div>`;
@@ -1025,6 +1094,12 @@ class GitGui {
           </div>
         </div>
       `;
+      return;
+    }
+
+    // Check if user selected Split diff view
+    if (this.diffOptions.display === 'split') {
+      this.renderSplitDiff(data, filePath);
       return;
     }
 
@@ -1072,6 +1147,94 @@ class GitGui {
     }
 
     this.dom.diffContent.innerHTML = html;
+  }
+
+  renderSplitDiff(data, filePath) {
+    const rawDiff = data.diff || '';
+    const lines = rawDiff.split('\n');
+    let rowsHtml = '';
+    let oldNum = 0;
+    let newNum = 0;
+
+    let pendingDel = [];
+    let pendingAdd = [];
+
+    const flushPending = () => {
+      const maxLen = Math.max(pendingDel.length, pendingAdd.length);
+      for (let i = 0; i < maxLen; i++) {
+        const del = pendingDel[i];
+        const add = pendingAdd[i];
+
+        const leftHtml = del ? `
+          <div class="split-diff-pane left-pane diff-line-del">
+            <span class="diff-line-num">${del.num}</span>
+            <span class="diff-line-content">${this.escapeHtml(del.text)}</span>
+          </div>
+        ` : `
+          <div class="split-diff-pane left-pane split-diff-empty">
+            <span class="diff-line-num"></span>
+            <span class="diff-line-content"></span>
+          </div>
+        `;
+
+        const rightHtml = add ? `
+          <div class="split-diff-pane diff-line-add">
+            <span class="diff-line-num">${add.num}</span>
+            <span class="diff-line-content">${this.escapeHtml(add.text)}</span>
+          </div>
+        ` : `
+          <div class="split-diff-pane split-diff-empty">
+            <span class="diff-line-num"></span>
+            <span class="diff-line-content"></span>
+          </div>
+        `;
+
+        rowsHtml += `<div class="split-diff-row">${leftHtml}${rightHtml}</div>`;
+      }
+      pendingDel = [];
+      pendingAdd = [];
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+
+      if (line.startsWith('@@')) {
+        flushPending();
+        const match = line.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+        if (match) {
+          oldNum = parseInt(match[1], 10) - 1;
+          newNum = parseInt(match[2], 10) - 1;
+        }
+        rowsHtml += `<div class="split-diff-hunk">${this.escapeHtml(line)}</div>`;
+      } else if (line.startsWith('-') && !line.startsWith('---')) {
+        oldNum++;
+        pendingDel.push({ num: oldNum, text: line });
+      } else if (line.startsWith('+') && !line.startsWith('+++')) {
+        newNum++;
+        pendingAdd.push({ num: newNum, text: line });
+      } else if (line.startsWith(' ') || (!line.startsWith('\\') && line.length > 0 && !line.startsWith('diff ') && !line.startsWith('index '))) {
+        flushPending();
+        oldNum++;
+        newNum++;
+        const escaped = this.escapeHtml(line);
+        rowsHtml += `
+          <div class="split-diff-row">
+            <div class="split-diff-pane left-pane">
+              <span class="diff-line-num">${oldNum}</span>
+              <span class="diff-line-content">${escaped}</span>
+            </div>
+            <div class="split-diff-pane">
+              <span class="diff-line-num">${newNum}</span>
+              <span class="diff-line-content">${escaped}</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    flushPending();
+
+    this.dom.diffContent.innerHTML = `<div class="split-diff-wrapper">${rowsHtml}</div>`;
   }
 
   clearDiff() {
