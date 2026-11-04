@@ -119,7 +119,7 @@ class PlaygroundLab {
     if (!this.isLoaded) return;
     const current = this.levels[this.currentLevel];
     if (!current) {
-      this.titleEl.textContent = '🎉 All Levels Completed!';
+      this.titleEl.innerHTML = `<svg class="octicon text-success me-1" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg> All Levels Completed!`;
       this.descEl.textContent = 'Congratulations! You mastered basic Git operations (init, status, staging, commits, branches) in the safe learning lab.';
       this.goalEl.textContent = 'Status: Complete';
       this.badgeEl.textContent = 'Mastered';
@@ -321,9 +321,9 @@ class PlaygroundLab {
     if (!current) return;
 
     if (current.check(cmd, this.state)) {
-      this.feedbackEl.className = 'alert alert-success py-1 px-2 small mb-0';
-      this.feedbackEl.textContent = `✔ Correct! Completed ${current.title}`;
-      this.feedbackEl.style.display = 'block';
+      this.feedbackEl.className = 'alert alert-success py-1 px-2 small mb-0 d-flex align-items-center gap-1';
+      this.feedbackEl.innerHTML = `<svg class="octicon text-success flex-shrink-0" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg> Correct! Completed ${current.title}`;
+      this.feedbackEl.style.display = 'flex';
 
       setTimeout(() => {
         this.currentLevel++;

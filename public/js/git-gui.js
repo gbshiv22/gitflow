@@ -35,12 +35,34 @@ class GitGui {
       modified: false,
       deleted: false
     };
+    this.theme = localStorage.getItem('gitflow_theme') || 'dark';
+
+    // Real-Time & Auto-Refresh state
+    this.autoRefreshSettings = {
+      enabled: localStorage.getItem('gitflow_auto_refresh_enabled') !== 'false',
+      mode: localStorage.getItem('gitflow_auto_refresh_mode') || 'focus_and_interval',
+      interval: parseInt(localStorage.getItem('gitflow_auto_refresh_interval') || '3500', 10)
+    };
+    this.autoRefreshTimer = null;
+    this.lastFocusRefreshTime = 0;
+    this.isStatusRefreshing = false;
+    this.lastStatusSignature = '';
+
+    // History & Commit Inspector state
+    this.activeSidebarTab = 'changes';
+    this.historyCommits = [];
+    this.selectedCommit = null;
+    this.selectedCommitDetails = null;
+    this.selectedCommitFile = null;
+    this.historySearchQuery = '';
 
     this.initElements();
     this.bindEvents();
+    this.initTheme();
     this.setupResizer();
     this.applyDockLayout();
     this.loadInitialRepo();
+    this.setupAutoRefresh();
     this.startHeartbeat();
   }
 
@@ -50,6 +72,91 @@ class GitGui {
     };
     ping();
     setInterval(ping, 2000);
+  }
+
+  setupAutoRefresh() {
+    // Window focus and tab visibility listeners (The GitHub Desktop experience)
+    window.addEventListener('focus', () => {
+      if (this.autoRefreshSettings.enabled && this.autoRefreshSettings.mode !== 'interval_only') {
+        this.triggerFocusRefresh();
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.autoRefreshSettings.enabled && this.autoRefreshSettings.mode !== 'interval_only') {
+        this.triggerFocusRefresh();
+      }
+    });
+
+    this.syncAutoRefreshSettingsUI();
+    this.startAutoRefreshLoop();
+  }
+
+  triggerFocusRefresh() {
+    const now = Date.now();
+    // Debounce rapid window switching
+    if (now - this.lastFocusRefreshTime < 1200) return;
+    this.lastFocusRefreshTime = now;
+    this.refreshStatus(true);
+  }
+
+  startAutoRefreshLoop() {
+    if (this.autoRefreshTimer) {
+      clearInterval(this.autoRefreshTimer);
+      this.autoRefreshTimer = null;
+    }
+
+    if (!this.autoRefreshSettings.enabled || this.autoRefreshSettings.mode === 'focus_only') {
+      this.updateAutoRefreshBadge();
+      return;
+    }
+
+    const interval = Math.max(1500, parseInt(this.autoRefreshSettings.interval, 10) || 3500);
+    this.autoRefreshTimer = setInterval(() => {
+      // Smart Polling: only poll when page has focus & visibility and no modal/sync/repo switch is active
+      if (document.hasFocus() && !document.hidden && !this.isStatusRefreshing && !this.isSwitchingRepo && !this.isSwitchingBranch && !this.isSyncing) {
+        this.refreshStatus(true);
+      }
+    }, interval);
+
+    this.updateAutoRefreshBadge();
+  }
+
+  restartAutoRefreshLoop() {
+    this.startAutoRefreshLoop();
+  }
+
+  updateAutoRefreshBadge() {
+    if (!this.dom.autoRefreshLiveBadge) return;
+    if (!this.autoRefreshSettings.enabled) {
+      this.dom.autoRefreshLiveBadge.className = 'badge bg-secondary';
+      this.dom.autoRefreshLiveBadge.textContent = 'Disabled';
+    } else if (this.autoRefreshSettings.mode === 'focus_only') {
+      this.dom.autoRefreshLiveBadge.className = 'badge bg-info text-dark';
+      this.dom.autoRefreshLiveBadge.textContent = 'On Focus';
+    } else {
+      this.dom.autoRefreshLiveBadge.className = 'badge bg-success';
+      this.dom.autoRefreshLiveBadge.textContent = 'Real-Time Active';
+    }
+  }
+
+  syncAutoRefreshSettingsUI() {
+    if (this.dom.chkAutoRefreshEnabled) {
+      this.dom.chkAutoRefreshEnabled.checked = this.autoRefreshSettings.enabled;
+    }
+    if (this.dom.autoRefreshOptionsGroup) {
+      this.dom.autoRefreshOptionsGroup.style.display = this.autoRefreshSettings.enabled ? 'block' : 'none';
+    }
+    if (this.dom.selectAutoRefreshMode) {
+      this.dom.selectAutoRefreshMode.value = this.autoRefreshSettings.mode;
+    }
+    if (this.dom.autoRefreshIntervalRow) {
+      this.dom.autoRefreshIntervalRow.style.display = (this.autoRefreshSettings.mode === 'focus_only') ? 'none' : 'block';
+    }
+    if (this.dom.selectAutoRefreshInterval) {
+      this.dom.selectAutoRefreshInterval.value = String(this.autoRefreshSettings.interval);
+    }
+    this.updateAutoRefreshBadge();
   }
 
   initElements() {
@@ -89,6 +196,36 @@ class GitGui {
       diffContent: document.getElementById('diffContent'),
       historyViewport: document.getElementById('historyViewport'),
       historyListContainer: document.getElementById('historyListContainer'),
+
+      // Left Mode Tabs & Containers (GitHub Desktop Experience)
+      tabModeChanges: document.getElementById('tabModeChanges'),
+      tabModeHistory: document.getElementById('tabModeHistory'),
+      changesViewContainer: document.getElementById('changesViewContainer'),
+      historyViewContainer: document.getElementById('historyViewContainer'),
+      historySearchInput: document.getElementById('historySearchInput'),
+
+      // Detailed Commit Inspector (Right Pane)
+      commitInspector: document.getElementById('commitInspector'),
+      inspectorEmptyState: document.getElementById('inspectorEmptyState'),
+      inspectorContent: document.getElementById('inspectorContent'),
+      inspectorSummary: document.getElementById('inspectorSummary'),
+      inspectorBody: document.getElementById('inspectorBody'),
+      btnCopyCommitHash: document.getElementById('btnCopyCommitHash'),
+      inspectorShortHash: document.getElementById('inspectorShortHash'),
+      inspectorAvatar: document.getElementById('inspectorAvatar'),
+      inspectorAuthors: document.getElementById('inspectorAuthors'),
+      inspectorDate: document.getElementById('inspectorDate'),
+      inspectorStatAdd: document.getElementById('inspectorStatAdd'),
+      inspectorStatDel: document.getElementById('inspectorStatDel'),
+      inspectorFilesCount: document.getElementById('inspectorFilesCount'),
+      inspectorFilesList: document.getElementById('inspectorFilesList'),
+      inspectorDiffFileHeader: document.getElementById('inspectorDiffFileHeader'),
+      inspectorDiffFileName: document.getElementById('inspectorDiffFileName'),
+      inspectorDiffStatusBadge: document.getElementById('inspectorDiffStatusBadge'),
+      btnInspectorOpenVSCode: document.getElementById('btnInspectorOpenVSCode'),
+      inspectorDiffViewport: document.getElementById('inspectorDiffViewport'),
+      inspectorDiffContent: document.getElementById('inspectorDiffContent'),
+
       slideupDrawer: document.getElementById('slideupDrawer'),
       drawerTabTerminal: document.getElementById('drawerTabTerminal'),
       drawerTabPlayground: document.getElementById('drawerTabPlayground'),
@@ -153,6 +290,12 @@ class GitGui {
       remoteFeedback: document.getElementById('remoteFeedback'),
       dockPosBottom: document.getElementById('dockPosBottom'),
       dockPosRight: document.getElementById('dockPosRight'),
+      btnToggleTheme: document.getElementById('btnToggleTheme'),
+      themeToggleIcon: document.getElementById('themeToggleIcon'),
+      themeRadios: document.querySelectorAll('input[name="appThemeRadio"]'),
+      themeCardDark: document.getElementById('themeCardDark'),
+      themeCardLight: document.getElementById('themeCardLight'),
+      themeCardSystem: document.getElementById('themeCardSystem'),
 
       // Switch Branch Modal (GitHub Desktop experience)
       switchBranchModalBackdrop: document.getElementById('switchBranchModalBackdrop'),
@@ -237,7 +380,15 @@ class GitGui {
       countFilterExcluded: document.getElementById('countFilterExcluded'),
       countFilterNew: document.getElementById('countFilterNew'),
       countFilterModified: document.getElementById('countFilterModified'),
-      countFilterDeleted: document.getElementById('countFilterDeleted')
+      countFilterDeleted: document.getElementById('countFilterDeleted'),
+
+      // Real-Time Auto-Refresh Preferences
+      chkAutoRefreshEnabled: document.getElementById('chkAutoRefreshEnabled'),
+      selectAutoRefreshMode: document.getElementById('selectAutoRefreshMode'),
+      selectAutoRefreshInterval: document.getElementById('selectAutoRefreshInterval'),
+      autoRefreshOptionsGroup: document.getElementById('autoRefreshOptionsGroup'),
+      autoRefreshIntervalRow: document.getElementById('autoRefreshIntervalRow'),
+      autoRefreshLiveBadge: document.getElementById('autoRefreshLiveBadge')
     };
   }
 
@@ -469,6 +620,115 @@ class GitGui {
       this.dom.dockPosRight.addEventListener('change', () => {
         if (this.dom.dockPosRight.checked && this.dockPosition !== 'right') {
           this.toggleDockPosition();
+        }
+      });
+    }
+
+    // Topbar Theme Toggle Button
+    if (this.dom.btnToggleTheme) {
+      this.dom.btnToggleTheme.addEventListener('click', () => {
+        this.toggleTheme();
+      });
+    }
+
+    // Theme Radios & Preview Cards in Settings
+    if (this.dom.themeRadios) {
+      this.dom.themeRadios.forEach(radio => {
+        radio.addEventListener('change', () => {
+          if (radio.checked) {
+            this.applyTheme(radio.value);
+          }
+        });
+      });
+    }
+    if (this.dom.themeCardDark) {
+      this.dom.themeCardDark.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'INPUT') {
+          this.applyTheme('dark');
+        }
+      });
+    }
+    if (this.dom.themeCardLight) {
+      this.dom.themeCardLight.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'INPUT') {
+          this.applyTheme('light');
+        }
+      });
+    }
+    if (this.dom.themeCardSystem) {
+      this.dom.themeCardSystem.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'INPUT') {
+          this.applyTheme('system');
+        }
+      });
+    }
+
+    // Auto-Refresh Preferences Controls
+    if (this.dom.chkAutoRefreshEnabled) {
+      this.dom.chkAutoRefreshEnabled.addEventListener('change', () => {
+        this.autoRefreshSettings.enabled = this.dom.chkAutoRefreshEnabled.checked;
+        localStorage.setItem('gitflow_auto_refresh_enabled', this.autoRefreshSettings.enabled ? 'true' : 'false');
+        if (this.dom.autoRefreshOptionsGroup) {
+          this.dom.autoRefreshOptionsGroup.style.display = this.autoRefreshSettings.enabled ? 'block' : 'none';
+        }
+        this.restartAutoRefreshLoop();
+      });
+    }
+
+    if (this.dom.selectAutoRefreshMode) {
+      this.dom.selectAutoRefreshMode.addEventListener('change', () => {
+        this.autoRefreshSettings.mode = this.dom.selectAutoRefreshMode.value;
+        localStorage.setItem('gitflow_auto_refresh_mode', this.autoRefreshSettings.mode);
+        if (this.dom.autoRefreshIntervalRow) {
+          this.dom.autoRefreshIntervalRow.style.display = (this.autoRefreshSettings.mode === 'focus_only') ? 'none' : 'block';
+        }
+        this.restartAutoRefreshLoop();
+      });
+    }
+
+    if (this.dom.selectAutoRefreshInterval) {
+      this.dom.selectAutoRefreshInterval.addEventListener('change', () => {
+        this.autoRefreshSettings.interval = parseInt(this.dom.selectAutoRefreshInterval.value, 10) || 3500;
+        localStorage.setItem('gitflow_auto_refresh_interval', String(this.autoRefreshSettings.interval));
+        this.restartAutoRefreshLoop();
+      });
+    }
+
+    // Mode Switcher Tabs (Changes vs History - GitHub Desktop Experience)
+    if (this.dom.tabModeChanges) {
+      this.dom.tabModeChanges.addEventListener('click', () => this.switchSidebarMode('changes'));
+    }
+    if (this.dom.tabModeHistory) {
+      this.dom.tabModeHistory.addEventListener('click', () => this.switchSidebarMode('history'));
+    }
+
+    // History Search Input
+    if (this.dom.historySearchInput) {
+      this.dom.historySearchInput.addEventListener('input', (e) => {
+        this.historySearchQuery = e.target.value;
+        this.renderHistoryList();
+      });
+    }
+
+    // Copy Commit Hash Button
+    if (this.dom.btnCopyCommitHash) {
+      this.dom.btnCopyCommitHash.addEventListener('click', () => {
+        if (this.selectedCommit && this.selectedCommit.hash) {
+          navigator.clipboard.writeText(this.selectedCommit.hash);
+          const orig = this.dom.inspectorShortHash.textContent;
+          this.dom.inspectorShortHash.textContent = 'Copied!';
+          setTimeout(() => { if (this.dom.inspectorShortHash) this.dom.inspectorShortHash.textContent = orig; }, 1200);
+        }
+      });
+    }
+
+    // Inspector Open in VS Code Button
+    if (this.dom.btnInspectorOpenVSCode) {
+      this.dom.btnInspectorOpenVSCode.addEventListener('click', () => {
+        if (this.selectedCommitFile && this.selectedCommitFile.path) {
+          this.openExternal('vscode');
+        } else {
+          this.openExternal('vscode');
         }
       });
     }
@@ -823,19 +1083,19 @@ class GitGui {
     this.dom.slideupDrawer.classList.add(`dock-${this.dockPosition}`);
 
     if (this.dockPosition === 'fullscreen') {
-      this.dom.fullscreenIcon.textContent = '🗗';
+      this.dom.fullscreenIcon.innerHTML = `<svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M3.75 3.25h8.5a.75.75 0 0 1 .75.75v8a.75.75 0 0 1-.75.75h-8.5a.75.75 0 0 1-.75-.75V4a.75.75 0 0 1 .75-.75Zm.75 1.5v6.5h7V4.75h-7Z"></path></svg>`;
       this.dom.btnToggleFullscreen.title = 'Exit Full Screen';
       this.dom.btnDockPosition.style.display = 'none';
     } else {
-      this.dom.fullscreenIcon.textContent = '⛶';
+      this.dom.fullscreenIcon.innerHTML = `<svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1a.75.75 0 0 0-.75.75v3.5a.75.75 0 0 0 1.5 0V2.5h2.75a.75.75 0 0 0 0-1.5ZM10.75 1a.75.75 0 0 0 0 1.5h2.75v2.75a.75.75 0 0 0 1.5 0v-3.5a.75.75 0 0 0-.75-.75ZM15 10.75a.75.75 0 0 0-1.5 0v2.75h-2.75a.75.75 0 0 0 0 1.5h3.5a.75.75 0 0 0 .75-.75ZM4.5 13.5H1.75a.75.75 0 0 1-.75-.75v-3.5a.75.75 0 0 1 1.5 0v2.75h2.75a.75.75 0 0 1 0 1.5Z"></path></svg>`;
       this.dom.btnToggleFullscreen.title = 'Full Screen';
       this.dom.btnDockPosition.style.display = 'inline-flex';
 
       if (this.dockPosition === 'bottom') {
-        this.dom.dockIcon.textContent = '◨';
+        this.dom.dockIcon.innerHTML = `<svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25H10V2.5ZM11.5 2.5V13.5h2.75a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25Z"></path></svg>`;
         this.dom.btnDockPosition.title = 'Dock to Right';
       } else {
-        this.dom.dockIcon.textContent = '⬓';
+        this.dom.dockIcon.innerHTML = `<svg class="octicon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25V9.5h13V2.75a.25.25 0 0 0-.25-.25ZM1.5 11v2.25c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V11Z"></path></svg>`;
         this.dom.btnDockPosition.title = 'Dock to Bottom';
       }
     }
@@ -953,11 +1213,14 @@ class GitGui {
     this.dom.commitBranchBadge.textContent = branch;
   }
 
-  async refreshStatus() {
-    if (!this.currentRepo) return;
+  async refreshStatus(isSilent = false) {
+    if (!this.currentRepo || this.isStatusRefreshing) return;
+    this.isStatusRefreshing = true;
 
-    this.dom.btnRefreshStatus.style.transform = 'rotate(180deg)';
-    setTimeout(() => { this.dom.btnRefreshStatus.style.transform = ''; }, 300);
+    if (!isSilent) {
+      this.dom.btnRefreshStatus.style.transform = 'rotate(180deg)';
+      setTimeout(() => { this.dom.btnRefreshStatus.style.transform = ''; }, 300);
+    }
 
     try {
       const res = await fetch(`/api/status?path=${encodeURIComponent(this.currentRepo)}`);
@@ -989,25 +1252,43 @@ class GitGui {
         this.dom.aheadCountBadge.style.display = 'none';
       }
 
+      // Check if status payload actually changed before re-rendering DOM
+      const newSignature = JSON.stringify({
+        branch: data.branch,
+        ahead: data.ahead,
+        behind: data.behind,
+        files: (data.files || []).map(f => `${f.path}:${f.status}:${f.staged ? 1 : 0}`)
+      });
+
+      const hasChanged = newSignature !== this.lastStatusSignature;
+      this.lastStatusSignature = newSignature;
+
       this.files = data.files || [];
-      this.renderFileList();
-      this.validateCommitButton();
 
-      // If previously selected file still exists, reload diff
-      if (this.selectedFile) {
-        const stillPresent = this.files.find(f => f.path === this.selectedFile.path);
-        if (stillPresent) {
-          this.loadFileDiff(stillPresent);
-        } else {
-          this.selectedFile = null;
-          this.clearDiff();
+      if (hasChanged || !isSilent) {
+        this.renderFileList();
+        this.validateCommitButton();
+
+        // If previously selected file still exists, reload diff
+        if (this.selectedFile) {
+          const stillPresent = this.files.find(f => f.path === this.selectedFile.path);
+          if (stillPresent) {
+            // Keep object up-to-date with staging state
+            this.selectedFile = stillPresent;
+            this.loadFileDiff(stillPresent);
+          } else {
+            this.selectedFile = null;
+            this.clearDiff();
+          }
         }
-      }
 
-      await this.loadStashes();
-      await this.loadLastCommit();
+        await this.loadStashes();
+        await this.loadLastCommit();
+      }
     } catch (err) {
       console.error('Failed to refresh status:', err);
+    } finally {
+      this.isStatusRefreshing = false;
     }
   }
 
@@ -1193,9 +1474,12 @@ class GitGui {
     }
   }
 
-  renderDiff(data, filePath) {
+  renderDiff(data, filePath, targetContainer = null) {
+    const container = targetContainer || this.dom.diffContent;
+    if (!container) return;
+
     if (data.is_image && data.image_url) {
-      this.dom.diffContent.innerHTML = `
+      container.innerHTML = `
         <div class="diff-image-preview-container">
           <img src="${data.image_url}" class="diff-image-preview" alt="${this.escapeHtml(filePath)}">
         </div>
@@ -1204,9 +1488,9 @@ class GitGui {
     }
 
     if (data.is_binary) {
-      this.dom.diffContent.innerHTML = `
+      container.innerHTML = `
         <div class="diff-binary-card">
-          <div style="font-size: 36px; margin-bottom: 8px;">📦</div>
+          <svg class="octicon text-muted mb-2" width="40" height="40" viewBox="0 0 16 16" fill="currentColor"><path d="M2.75 1.5a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V5.94a.25.25 0 0 0-.073-.177L9.937 2.023A.25.25 0 0 0 9.76 1.95H2.75Zm-1.75.25A1.75 1.75 0 0 1 2.75 0h7.01c.465 0 .91.185 1.238.513l3.488 3.487c.328.328.514.773.514 1.238v9.012A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25V1.75ZM6 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm-1.5.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1ZM13 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm-1.5.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1ZM8 12.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm-1.5.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1Z"></path></svg>
           <div style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 6px;">Binary file not shown</div>
           <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
             GitFlow Desktop cannot display visual diffs for binary files (<b>${this.escapeHtml(filePath)}</b>).
@@ -1218,9 +1502,9 @@ class GitGui {
 
     const rawDiff = data.diff || '';
     if (!rawDiff || !rawDiff.trim()) {
-      this.dom.diffContent.innerHTML = `
+      container.innerHTML = `
         <div class="diff-binary-card">
-          <div style="font-size: 36px; margin-bottom: 8px;">📝</div>
+          <svg class="octicon text-muted mb-2" width="40" height="40" viewBox="0 0 16 16" fill="currentColor"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.793V4.25c0 .138.112.25.25.25h2.457ZM4.75 8a.75.75 0 0 1 .75-.75h5a.75.75 0 0 1 0 1.5h-5A.75.75 0 0 1 4.75 8Zm0 3a.75.75 0 0 1 .75-.75h5a.75.75 0 0 1 0 1.5h-5A.75.75 0 0 1 4.75 11Z"></path></svg>
           <div style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 6px;">No changes to display</div>
           <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
             The file <b>${this.escapeHtml(filePath)}</b> is clean or empty in working copy.
@@ -1232,7 +1516,7 @@ class GitGui {
 
     // Check if user selected Split diff view
     if (this.diffOptions.display === 'split') {
-      this.renderSplitDiff(data, filePath);
+      this.renderSplitDiff(data, filePath, container);
       return;
     }
 
@@ -1279,10 +1563,13 @@ class GitGui {
       `;
     }
 
-    this.dom.diffContent.innerHTML = html;
+    container.innerHTML = html;
   }
 
-  renderSplitDiff(data, filePath) {
+  renderSplitDiff(data, filePath, targetContainer = null) {
+    const container = targetContainer || this.dom.diffContent;
+    if (!container) return;
+
     const rawDiff = data.diff || '';
     const lines = rawDiff.split('\n');
     let rowsHtml = '';
@@ -1367,7 +1654,7 @@ class GitGui {
 
     flushPending();
 
-    this.dom.diffContent.innerHTML = `<div class="split-diff-wrapper">${rowsHtml}</div>`;
+    container.innerHTML = `<div class="split-diff-wrapper">${rowsHtml}</div>`;
   }
 
   clearDiff() {
@@ -1396,7 +1683,7 @@ class GitGui {
     if (this.dom.ctxIgnoreExt) {
       if (ext && ext !== file.path) {
         this.dom.ctxIgnoreExt.style.display = 'flex';
-        this.dom.ctxIgnoreExt.innerHTML = `<span class="me-2">🙈</span> Ignore all <b>.${this.escapeHtml(ext)}</b> files`;
+        this.dom.ctxIgnoreExt.innerHTML = `<svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM1.5 8a6.5 6.5 0 0 1 10.535-5.096l-9.13 9.131A6.471 6.471 0 0 1 1.5 8Zm11.465 5.096L3.834 3.965A6.5 6.5 0 0 1 12.965 13.096Z"></path></svg> Ignore all <b>.${this.escapeHtml(ext)}</b> files`;
       } else {
         this.dom.ctxIgnoreExt.style.display = 'none';
       }
@@ -1563,7 +1850,7 @@ class GitGui {
         }
         this.validateCommitButton();
         await this.refreshStatus();
-        if (this.dom.tabBtnHistory.classList.contains('active')) {
+        if (this.activeSidebarTab === 'history') {
           this.loadHistory();
         }
       } else {
@@ -1607,7 +1894,7 @@ class GitGui {
         this.dom.commitSummaryInput.value = '';
         this.dom.commitDescInput.value = '';
         await this.refreshStatus();
-        if (this.dom.tabBtnHistory.classList.contains('active')) {
+        if (this.activeSidebarTab === 'history') {
           this.loadHistory();
         }
       } else {
@@ -1923,49 +2210,290 @@ class GitGui {
     }
   }
 
-  switchRightTab(tab) {
-    if (tab === 'diff') {
-      this.dom.tabBtnDiff.classList.add('active');
-      this.dom.tabBtnHistory.classList.remove('active');
-      this.dom.diffViewport.style.display = 'block';
-      this.dom.historyViewport.style.display = 'none';
+  switchSidebarMode(mode) {
+    this.activeSidebarTab = mode;
+    if (mode === 'changes') {
+      if (this.dom.tabModeChanges) this.dom.tabModeChanges.classList.add('active');
+      if (this.dom.tabModeHistory) this.dom.tabModeHistory.classList.remove('active');
+      if (this.dom.changesViewContainer) {
+        this.dom.changesViewContainer.style.setProperty('display', 'flex', 'important');
+        this.dom.changesViewContainer.style.setProperty('flex-direction', 'column', 'important');
+      }
+      if (this.dom.historyViewContainer) {
+        this.dom.historyViewContainer.style.display = 'none';
+      }
+
+      if (this.dom.diffViewport) this.dom.diffViewport.style.display = 'block';
+      if (this.dom.commitInspector) this.dom.commitInspector.style.display = 'none';
+      if (this.dom.historyViewport) this.dom.historyViewport.style.display = 'none';
+
+      if (this.dom.tabBtnDiff) this.dom.tabBtnDiff.classList.add('active');
+      if (this.dom.tabBtnHistory) this.dom.tabBtnHistory.classList.remove('active');
     } else {
-      this.dom.tabBtnDiff.classList.remove('active');
-      this.dom.tabBtnHistory.classList.add('active');
-      this.dom.diffViewport.style.display = 'none';
-      this.dom.historyViewport.style.display = 'block';
+      if (this.dom.tabModeChanges) this.dom.tabModeChanges.classList.remove('active');
+      if (this.dom.tabModeHistory) this.dom.tabModeHistory.classList.add('active');
+      if (this.dom.changesViewContainer) {
+        this.dom.changesViewContainer.style.display = 'none';
+      }
+      if (this.dom.historyViewContainer) {
+        this.dom.historyViewContainer.style.setProperty('display', 'flex', 'important');
+        this.dom.historyViewContainer.style.setProperty('flex-direction', 'column', 'important');
+      }
+
+      if (this.dom.diffViewport) this.dom.diffViewport.style.display = 'none';
+      if (this.dom.commitInspector) {
+        this.dom.commitInspector.style.setProperty('display', 'flex', 'important');
+        this.dom.commitInspector.style.setProperty('flex-direction', 'column', 'important');
+      }
+      if (this.dom.historyViewport) this.dom.historyViewport.style.display = 'none';
+
+      if (this.dom.tabBtnDiff) this.dom.tabBtnDiff.classList.remove('active');
+      if (this.dom.tabBtnHistory) this.dom.tabBtnHistory.classList.add('active');
+
       this.loadHistory();
     }
   }
 
+  switchRightTab(tab) {
+    this.switchSidebarMode(tab === 'diff' ? 'changes' : 'history');
+  }
+
   async loadHistory() {
+    if (!this.currentRepo || !this.dom.historyListContainer) return;
     this.dom.historyListContainer.innerHTML = '<div class="p-3 text-muted">Loading commit log...</div>';
     try {
-      const res = await fetch(`/api/history?path=${encodeURIComponent(this.currentRepo)}&limit=50`);
+      const res = await fetch(`/api/history?path=${encodeURIComponent(this.currentRepo)}&limit=100`);
       const data = await res.json();
+      this.historyCommits = data.commits || [];
 
-      if (!data.commits || data.commits.length === 0) {
-        this.dom.historyListContainer.innerHTML = '<div class="p-3 text-muted">No commit history found.</div>';
+      if (this.historyCommits.length === 0) {
+        this.dom.historyListContainer.innerHTML = '<div class="p-3 text-muted text-center">No commit history found.</div>';
+        if (this.dom.inspectorEmptyState) this.dom.inspectorEmptyState.style.display = 'block';
+        if (this.dom.inspectorContent) this.dom.inspectorContent.style.display = 'none';
         return;
       }
 
-      this.dom.historyListContainer.innerHTML = '';
-      data.commits.forEach(c => {
-        const item = document.createElement('div');
-        item.className = 'history-item';
-        item.innerHTML = `
-          <div>
-            <span class="history-hash">${this.escapeHtml(c.hash)}</span>
-            <span style="font-weight: 500; color: #fff;">${this.escapeHtml(c.summary)}</span>
-          </div>
-          <div class="text-muted" style="font-size: 11px;">
-            <span>${this.escapeHtml(c.author)}</span> • <span>${this.escapeHtml(c.date)}</span>
-          </div>
-        `;
-        this.dom.historyListContainer.appendChild(item);
-      });
+      this.renderHistoryList();
+
+      const toSelect = (this.selectedCommit && this.historyCommits.find(c => c.hash === this.selectedCommit.hash)) || this.historyCommits[0];
+      this.selectCommit(toSelect);
     } catch (err) {
-      this.dom.historyListContainer.innerHTML = `<div class="p-3 text-danger">Failed to load history: ${err.message}</div>`;
+      this.dom.historyListContainer.innerHTML = `<div class="p-3 text-danger">Failed to load history: ${this.escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  renderHistoryList() {
+    if (!this.dom.historyListContainer) return;
+
+    let filtered = this.historyCommits;
+    if (this.historySearchQuery && this.historySearchQuery.trim()) {
+      const q = this.historySearchQuery.toLowerCase().trim();
+      filtered = filtered.filter(c => 
+        (c.summary && c.summary.toLowerCase().includes(q)) ||
+        (c.author && c.author.toLowerCase().includes(q)) ||
+        (c.hash && c.hash.toLowerCase().includes(q)) ||
+        (c.short_hash && c.short_hash.toLowerCase().includes(q)) ||
+        (c.body && c.body.toLowerCase().includes(q))
+      );
+    }
+
+    if (filtered.length === 0) {
+      this.dom.historyListContainer.innerHTML = '<div class="p-3 text-muted text-center">No matching commits.</div>';
+      return;
+    }
+
+    this.dom.historyListContainer.innerHTML = '';
+    filtered.forEach(c => {
+      const card = document.createElement('div');
+      card.className = 'history-card';
+      if (this.selectedCommit && this.selectedCommit.hash === c.hash) {
+        card.classList.add('selected');
+      }
+
+      const initial = (c.author ? c.author.charAt(0).toUpperCase() : '?');
+      const authorText = c.co_authors && c.co_authors.length > 0
+        ? `${c.author}, ${c.co_authors.join(', ')}`
+        : c.author;
+
+      const unpushedHtml = c.is_unpushed 
+        ? `<span class="unpushed-badge" title="Unpushed commit (ahead of remote)">↑</span>`
+        : '';
+
+      card.innerHTML = `
+        <div class="history-card-header">
+          <div class="history-card-title">${this.escapeHtml(c.summary || 'No commit message')}</div>
+          ${unpushedHtml}
+        </div>
+        <div class="history-card-meta">
+          <div class="history-card-author-row">
+            <span class="history-card-avatar">${this.escapeHtml(initial)}</span>
+            <span class="history-card-authors" title="${this.escapeHtml(authorText)}">${this.escapeHtml(authorText)}</span>
+          </div>
+          <div class="text-nowrap">${this.escapeHtml(c.date_rel || '')}</div>
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        this.selectCommit(c);
+      });
+
+      this.dom.historyListContainer.appendChild(card);
+    });
+  }
+
+  async selectCommit(commit) {
+    if (!commit) return;
+    this.selectedCommit = commit;
+
+    // Update active highlight in left list
+    const cards = this.dom.historyListContainer.querySelectorAll('.history-card');
+    cards.forEach(card => {
+      card.classList.remove('selected');
+      const titleEl = card.querySelector('.history-card-title');
+      if (titleEl && titleEl.textContent === commit.summary) {
+        card.classList.add('selected');
+      }
+    });
+
+    if (this.dom.inspectorEmptyState) this.dom.inspectorEmptyState.style.display = 'none';
+    if (this.dom.inspectorContent) {
+      this.dom.inspectorContent.style.setProperty('display', 'flex', 'important');
+      this.dom.inspectorContent.style.setProperty('flex-direction', 'column', 'important');
+    }
+
+    // Populate header details
+    if (this.dom.inspectorSummary) {
+      this.dom.inspectorSummary.textContent = commit.summary || 'No commit message';
+    }
+
+    if (this.dom.inspectorShortHash) {
+      this.dom.inspectorShortHash.textContent = commit.short_hash || commit.hash.substring(0, 7);
+    }
+    if (this.dom.btnCopyCommitHash) {
+      this.dom.btnCopyCommitHash.title = `Click to copy full commit SHA: ${commit.hash}`;
+    }
+
+    if (this.dom.inspectorBody) {
+      if (commit.body && commit.body.trim()) {
+        this.dom.inspectorBody.textContent = commit.body.trim();
+        this.dom.inspectorBody.style.display = 'block';
+      } else {
+        this.dom.inspectorBody.style.display = 'none';
+      }
+    }
+
+    const initial = (commit.author ? commit.author.charAt(0).toUpperCase() : '?');
+    if (this.dom.inspectorAvatar) {
+      this.dom.inspectorAvatar.textContent = initial;
+    }
+
+    const authorText = commit.co_authors && commit.co_authors.length > 0
+      ? `${commit.author}, ${commit.co_authors.join(', ')}`
+      : commit.author;
+    if (this.dom.inspectorAuthors) {
+      this.dom.inspectorAuthors.textContent = authorText;
+    }
+
+    if (this.dom.inspectorDate) {
+      this.dom.inspectorDate.textContent = `• ${commit.date_rel || ''}`;
+    }
+
+    // Reset diff & stats while loading
+    if (this.dom.inspectorStatAdd) this.dom.inspectorStatAdd.textContent = '+...';
+    if (this.dom.inspectorStatDel) this.dom.inspectorStatDel.textContent = '-...';
+    if (this.dom.inspectorFilesCount) this.dom.inspectorFilesCount.textContent = 'Loading changed files...';
+    if (this.dom.inspectorFilesList) this.dom.inspectorFilesList.innerHTML = '<div class="p-3 text-muted">Loading files...</div>';
+    if (this.dom.inspectorDiffContent) this.dom.inspectorDiffContent.innerHTML = '<div class="p-4 text-center text-muted">Loading diff...</div>';
+
+    try {
+      const res = await fetch(`/api/commit-details?path=${encodeURIComponent(this.currentRepo)}&hash=${encodeURIComponent(commit.hash)}`);
+      const details = await res.json();
+      this.selectedCommitDetails = details;
+
+      // Update total stats
+      if (this.dom.inspectorStatAdd) this.dom.inspectorStatAdd.textContent = `+${details.total_added || 0}`;
+      if (this.dom.inspectorStatDel) this.dom.inspectorStatDel.textContent = `-${details.total_deleted || 0}`;
+
+      const files = details.files || [];
+      if (this.dom.inspectorFilesCount) {
+        this.dom.inspectorFilesCount.textContent = `${files.length} changed file${files.length === 1 ? '' : 's'}`;
+      }
+
+      this.renderCommitFiles(files);
+
+      if (files.length > 0) {
+        this.loadCommitFileDiff(commit.hash, files[0]);
+      } else {
+        if (this.dom.inspectorDiffContent) {
+          this.dom.inspectorDiffContent.innerHTML = '<div class="p-4 text-center text-muted">No file changes in this commit (e.g. merge commit).</div>';
+        }
+      }
+    } catch (err) {
+      if (this.dom.inspectorFilesList) {
+        this.dom.inspectorFilesList.innerHTML = `<div class="p-3 text-danger">Failed to load commit details: ${this.escapeHtml(err.message)}</div>`;
+      }
+    }
+  }
+
+  renderCommitFiles(files) {
+    if (!this.dom.inspectorFilesList) return;
+    this.dom.inspectorFilesList.innerHTML = '';
+
+    files.forEach((file, index) => {
+      const item = document.createElement('div');
+      item.className = 'commit-file-item';
+      if (index === 0) item.classList.add('selected');
+
+      const statusClass = `status-${file.status || 'modified'}`;
+      const statusLetter = (file.status_code || file.status || 'M')[0].toUpperCase();
+      const statusBadge = `<span class="file-status-badge ${statusClass}">${statusLetter}</span>`;
+
+      item.innerHTML = `
+        <div class="d-flex align-items-center gap-2 text-truncate" style="flex: 1; min-width: 0;">
+          ${statusBadge}
+          <span class="text-truncate" title="${this.escapeHtml(file.path)}">${this.escapeHtml(file.path)}</span>
+        </div>
+        <div class="d-flex align-items-center gap-1 font-monospace" style="font-size: 11px;">
+          <span class="text-success">+${file.added}</span>
+          <span class="text-danger">-${file.deleted}</span>
+        </div>
+      `;
+
+      item.addEventListener('click', () => {
+        this.dom.inspectorFilesList.querySelectorAll('.commit-file-item').forEach(el => el.classList.remove('selected'));
+        item.classList.add('selected');
+        this.loadCommitFileDiff(this.selectedCommit.hash, file);
+      });
+
+      this.dom.inspectorFilesList.appendChild(item);
+    });
+  }
+
+  async loadCommitFileDiff(hash, file) {
+    this.selectedCommitFile = file;
+
+    if (this.dom.inspectorDiffFileName) {
+      this.dom.inspectorDiffFileName.textContent = file.path;
+      this.dom.inspectorDiffFileName.title = file.path;
+    }
+    if (this.dom.inspectorDiffStatusBadge) {
+      this.dom.inspectorDiffStatusBadge.className = `file-status-badge status-${file.status || 'modified'}`;
+      this.dom.inspectorDiffStatusBadge.textContent = file.status || 'modified';
+      this.dom.inspectorDiffStatusBadge.style.display = 'inline-block';
+    }
+
+    if (this.dom.inspectorDiffContent) {
+      this.dom.inspectorDiffContent.innerHTML = '<div class="p-3 text-muted">Loading file diff...</div>';
+    }
+
+    try {
+      const res = await fetch(`/api/commit-diff?path=${encodeURIComponent(this.currentRepo)}&hash=${encodeURIComponent(hash)}&file=${encodeURIComponent(file.path)}&hide_whitespace=${this.diffOptions.hideWhitespace}`);
+      const data = await res.json();
+      this.renderDiff(data, file.path, this.dom.inspectorDiffContent);
+    } catch (err) {
+      if (this.dom.inspectorDiffContent) {
+        this.dom.inspectorDiffContent.innerHTML = `<div class="p-3 text-danger">Failed to load diff: ${this.escapeHtml(err.message)}</div>`;
+      }
     }
   }
 
@@ -2100,6 +2628,7 @@ class GitGui {
   async openSettingsModal(defaultTab = 'accounts') {
     this.dom.settingsModalBackdrop.classList.add('show');
     this.switchSettingsTab(defaultTab);
+    this.syncAutoRefreshSettingsUI();
     await this.loadGitConfig();
     await this.loadRemotes();
     if (this.dom.settingsActiveRepoPath) {
@@ -2133,13 +2662,103 @@ class GitGui {
       }
     });
 
-    // Sync appearance radios
+    // Sync appearance radios and theme cards
     if (tabName === 'appearance') {
+      const effectiveTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      this.syncThemeUI(effectiveTheme);
       if (this.dockPosition === 'bottom') {
         this.dom.dockPosBottom.checked = true;
       } else if (this.dockPosition === 'right') {
         this.dom.dockPosRight.checked = true;
       }
+    }
+  }
+
+  initTheme() {
+    this.applyTheme(this.theme, false);
+
+    // Watch OS system theme changes
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (this.theme === 'system') {
+          this.applyTheme('system', false);
+        }
+      });
+    }
+  }
+
+  applyTheme(themeName, persist = true) {
+    this.theme = themeName || 'dark';
+    if (persist) {
+      localStorage.setItem('gitflow_theme', this.theme);
+    }
+
+    let effectiveTheme = this.theme;
+    if (effectiveTheme === 'system') {
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      effectiveTheme = prefersDark ? 'dark' : 'light';
+    }
+
+    document.documentElement.setAttribute('data-theme', effectiveTheme);
+    document.body.setAttribute('data-theme', effectiveTheme);
+    if (effectiveTheme === 'light') {
+      document.body.classList.add('theme-light');
+      document.body.classList.remove('theme-dark');
+    } else {
+      document.body.classList.add('theme-dark');
+      document.body.classList.remove('theme-light');
+    }
+
+    this.syncThemeUI(effectiveTheme);
+
+    // Update real terminal if initialized
+    if (window.realTerminal && typeof window.realTerminal.setTheme === 'function') {
+      window.realTerminal.setTheme(effectiveTheme);
+    }
+  }
+
+  toggleTheme() {
+    const currentResolved = document.documentElement.getAttribute('data-theme') || 'dark';
+    const nextTheme = (currentResolved === 'light') ? 'dark' : 'light';
+    this.applyTheme(nextTheme, true);
+  }
+
+  syncThemeUI(effectiveTheme) {
+    // Update Topbar button icon and tooltip
+    if (this.dom.btnToggleTheme) {
+      const isLight = effectiveTheme === 'light';
+      this.dom.btnToggleTheme.title = isLight ? 'Switch to Dark Theme' : 'Switch to Light Theme';
+      if (this.dom.themeToggleIcon) {
+        if (isLight) {
+          // Show Sun icon
+          this.dom.themeToggleIcon.innerHTML = `<svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.06l-.707.708a.75.75 0 0 1-1.06-1.061l.707-.707a.75.75 0 0 1 1.06 0Zm-9.193 9.192a.75.75 0 0 1 0 1.061l-.707.707a.75.75 0 0 1-1.06-1.06l.707-.708a.75.75 0 0 1 1.06 0ZM8 0a.75.75 0 0 1 .75.75v1a.75.75 0 0 1-1.5 0v-1A.75.75 0 0 1 8 0ZM8 13.5a.75.75 0 0 1 .75.75v1a.75.75 0 0 1-1.5 0v-1a.75.75 0 0 1 .75-.75ZM2.5 8a.75.75 0 0 1-.75.75h-1a.75.75 0 0 1 0-1.5h1A.75.75 0 0 1 2.5 8Zm13 0a.75.75 0 0 1-.75.75h-1a.75.75 0 0 1 0-1.5h1a.75.75 0 0 1 .75.75Zm-11.45-5.904a.75.75 0 0 1 1.06 0l.708.707a.75.75 0 0 1-1.06 1.061l-.708-.707a.75.75 0 0 1 0-1.061Zm9.192 9.192a.75.75 0 0 1 1.061 0l.707.708a.75.75 0 0 1-1.06 1.06l-.708-.707a.75.75 0 0 1 0-1.06Z"></path>
+          </svg>`;
+        } else {
+          // Show Moon icon
+          this.dom.themeToggleIcon.innerHTML = `<svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"></path>
+          </svg>`;
+        }
+      }
+    }
+
+    // Sync radio inputs in Settings Modal
+    if (this.dom.themeRadios) {
+      this.dom.themeRadios.forEach(radio => {
+        radio.checked = (radio.value === this.theme);
+      });
+    }
+
+    // Sync Theme Option Cards active styling
+    if (this.dom.themeCardDark) {
+      this.dom.themeCardDark.classList.toggle('active', this.theme === 'dark');
+    }
+    if (this.dom.themeCardLight) {
+      this.dom.themeCardLight.classList.toggle('active', this.theme === 'light');
+    }
+    if (this.dom.themeCardSystem) {
+      this.dom.themeCardSystem.classList.toggle('active', this.theme === 'system');
     }
   }
 

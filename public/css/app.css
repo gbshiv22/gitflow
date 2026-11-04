@@ -17,6 +17,7 @@
   --diff-hunk-text: #79c0ff;
   --drawer-height: 320px;
   --drawer-width: 520px;
+  --sidebar-width: 320px;
 }
 
 * {
@@ -49,6 +50,33 @@ body {
   overflow: hidden;
   height: 100vh;
   user-select: none;
+}
+
+/* Octicon Helpers */
+.octicon {
+  display: inline-block;
+  vertical-align: text-bottom;
+  fill: currentColor;
+}
+.octicon-sm {
+  width: 14px;
+  height: 14px;
+}
+.octicon-md {
+  width: 16px;
+  height: 16px;
+}
+.context-menu-item .octicon {
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+.settings-tab-btn .octicon {
+  flex-shrink: 0;
+  margin-right: 6px;
+}
+.dropdown-item .octicon {
+  margin-right: 8px;
+  vertical-align: -2px;
 }
 
 /* Top App Bar */
@@ -156,13 +184,17 @@ body {
 
 /* Left Sidebar - Staging & Changes */
 .left-pane {
-  width: 320px;
+  width: var(--sidebar-width, 320px);
   min-width: 260px;
-  max-width: 450px;
+  max-width: 500px;
   background-color: var(--bg-secondary);
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .pane-header {
@@ -862,6 +894,30 @@ body {
   justify-content: space-between;
 }
 
+.settings-select {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  outline: none;
+  width: 100%;
+  max-width: 320px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.settings-select:focus {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+}
+
+.settings-select option {
+  background-color: var(--bg-secondary);
+  color: var(--text-main);
+}
+
 /* Switch Branch Dialog (GitHub Desktop Look & Feel) */
 .switch-branch-dialog {
   width: 530px;
@@ -1162,12 +1218,12 @@ body {
   width: 44px;
   min-width: 44px;
   flex-shrink: 0;
-  color: #484f58;
+  color: var(--diff-line-num-color);
   text-align: right;
   padding-right: 8px;
   user-select: none;
-  background-color: rgba(0, 0, 0, 0.18);
-  border-right: 1px solid rgba(255, 255, 255, 0.04);
+  background-color: var(--diff-line-num-bg);
+  border-right: 1px solid var(--border-color);
 }
 
 .split-diff-pane .diff-line-content {
@@ -1178,7 +1234,7 @@ body {
 }
 
 .split-diff-empty {
-  background-color: rgba(0, 0, 0, 0.22);
+  background-color: var(--diff-split-empty);
 }
 
 .split-diff-hunk {
@@ -1195,7 +1251,7 @@ body {
   margin: 40px auto;
   padding: 30px 24px;
   max-width: 460px;
-  background-color: #161b22;
+  background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 8px;
   text-align: center;
@@ -1206,10 +1262,10 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  background-image: linear-gradient(45deg, #161b22 25%, transparent 25%), linear-gradient(-45deg, #161b22 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #161b22 75%), linear-gradient(-45deg, transparent 75%, #161b22 75%);
+  background-image: linear-gradient(45deg, var(--bg-secondary) 25%, transparent 25%), linear-gradient(-45deg, var(--bg-secondary) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--bg-secondary) 75%), linear-gradient(-45deg, transparent 75%, var(--bg-secondary) 75%);
   background-size: 20px 20px;
   background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-  background-color: #0d1117;
+  background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   margin: 16px;
   border-radius: 6px;
@@ -1219,9 +1275,665 @@ body {
   max-width: 90%;
   max-height: 420px;
   object-fit: contain;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 20px var(--shadow-color);
   border-radius: 4px;
 }
+
+/* Theme Selection Cards (Appearance Modal) */
+.theme-card-option {
+  border: 1px solid var(--border-color) !important;
+  background-color: var(--bg-secondary);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.theme-card-option:hover {
+  border-color: var(--accent-blue) !important;
+}
+
+.theme-card-option.active {
+  border-color: var(--accent-blue) !important;
+  box-shadow: 0 0 0 2px var(--accent-blue);
+  background-color: var(--diff-hunk-bg);
+}
+
+.theme-preview-box {
+  transition: transform 0.15s ease;
+}
+
+.theme-card-option:hover .theme-preview-box {
+  transform: translateY(-1px);
+}
+
+/* Light Theme Overrides & Adaptations */
+[data-theme="light"] .text-white {
+  color: var(--text-heading) !important;
+}
+
+[data-theme="light"] .text-light {
+  color: var(--text-main) !important;
+}
+
+[data-theme="light"] .bg-dark {
+  background-color: var(--bg-secondary) !important;
+}
+
+[data-theme="light"] .bg-black {
+  background-color: var(--bg-tertiary) !important;
+}
+
+[data-theme="light"] .bg-secondary {
+  background-color: var(--bg-tertiary) !important;
+}
+
+[data-theme="light"] .border-secondary,
+[data-theme="light"] .border-dark {
+  border-color: var(--border-color) !important;
+}
+
+[data-theme="light"] .form-control {
+  background-color: var(--bg-primary) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+}
+
+[data-theme="light"] .form-control:focus {
+  border-color: var(--accent-blue) !important;
+  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.2) !important;
+}
+
+[data-theme="light"] .dropdown-menu,
+[data-theme="light"] .dropdown-menu-dark {
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-main) !important;
+  box-shadow: 0 8px 24px rgba(140, 149, 159, 0.35) !important;
+}
+
+[data-theme="light"] .dropdown-item {
+  color: var(--text-main) !important;
+}
+
+[data-theme="light"] .dropdown-item:hover,
+[data-theme="light"] .dropdown-item:focus {
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-heading) !important;
+}
+
+[data-theme="light"] .dropdown-item.active {
+  background-color: #0969da !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .dropdown-divider {
+  border-top-color: var(--border-color) !important;
+}
+
+[data-theme="light"] .modal-content {
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 0 16px 40px rgba(140, 149, 159, 0.4) !important;
+}
+
+[data-theme="light"] .btn-close-white {
+  filter: none !important;
+}
+
+[data-theme="light"] .status-modified {
+  background-color: rgba(154, 103, 0, 0.15);
+  color: #9a6700;
+}
+
+[data-theme="light"] .status-added {
+  background-color: rgba(31, 136, 61, 0.15);
+  color: #1a7f37;
+}
+
+[data-theme="light"] .status-untracked {
+  background-color: rgba(101, 109, 118, 0.15);
+  color: #656d76;
+}
+
+[data-theme="light"] .status-deleted {
+  background-color: rgba(207, 34, 46, 0.15);
+  color: #cf222e;
+}
+
+[data-theme="light"] .status-renamed {
+  background-color: rgba(130, 80, 223, 0.15);
+  color: #8250df;
+}
+
+[data-theme="light"] .file-item.selected {
+  background-color: #ddf4ff;
+  border-left: 3px solid var(--accent-blue);
+}
+
+[data-theme="light"] .branch-option-card.active {
+  border-color: var(--accent-blue);
+  background-color: #ddf4ff;
+}
+
+[data-theme="light"] .stash-notice-container {
+  background-color: #edf5fd;
+}
+
+[data-theme="light"] #playgroundTerminalOutput {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+}
+
+[data-theme="light"] #labTaskTarget {
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-heading) !important;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints & Layout Adaptations
+   ========================================================================== */
+
+/* Medium Desktops and Tablets in Landscape (<= 1120px) */
+@media (max-width: 1120px) {
+  .topbar-btn .btn-label {
+    display: none;
+  }
+  
+  .topbar-btn {
+    padding: 4px 8px;
+  }
+
+  .topbar-section {
+    gap: 6px;
+  }
+
+  #currentRepoName,
+  #currentBranchName {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  .topbar-divider {
+    margin: 0 2px;
+  }
+
+  .app-topbar {
+    padding: 0 8px;
+  }
+}
+
+/* Tablets and Narrow Windows (<= 860px) */
+@media (max-width: 860px) {
+  .brand-text {
+    display: none;
+  }
+
+  .brand-badge {
+    margin-right: 6px;
+  }
+
+  #currentRepoName {
+    max-width: 90px;
+  }
+
+  #currentBranchName {
+    max-width: 80px;
+  }
+
+  #topbarUserName {
+    display: none !important;
+  }
+
+  /* Left sidebar becomes more compact */
+  .left-pane {
+    width: 260px;
+    min-width: 180px;
+  }
+
+  /* Auto switch split diffs to unified scrolling if too narrow */
+  .split-diff-row {
+    flex-direction: column;
+  }
+
+  .split-diff-pane {
+    width: 100% !important;
+  }
+
+  .split-diff-pane.left-pane {
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  /* Settings modal stays responsive */
+  .settings-dialog {
+    width: 96vw;
+    height: 90vh;
+  }
+
+  .settings-sidebar {
+    width: 160px;
+  }
+
+  .settings-content-pane {
+    padding: 14px 16px;
+  }
+}
+
+/* Mobile & Very Narrow Viewports (<= 640px) */
+@media (max-width: 640px) {
+  .app-workspace {
+    flex-direction: column;
+  }
+
+  .left-pane {
+    width: 100% !important;
+    height: 45vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .right-pane {
+    width: 100% !important;
+    height: 55vh;
+  }
+
+  /* Settings modal sidebar stacks */
+  .settings-modal-body {
+    flex-direction: column;
+  }
+
+  .settings-sidebar {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+    padding: 6px;
+  }
+
+  .settings-tab-btn {
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+
+  /* Drawer adjustments on small screen */
+  .slideup-drawer.dock-right {
+    width: 100% !important;
+    top: 48px;
+    left: 0;
+  }
+}
+
+/* ==========================================================================
+   GitHub Desktop Mode Switcher Tabs (Changes / History)
+   ========================================================================== */
+.sidebar-mode-tabs {
+  display: flex;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.sidebar-mode-tab {
+  flex: 1;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  text-align: center;
+  border-radius: 4px 4px 0 0;
+}
+
+.sidebar-mode-tab:hover {
+  color: var(--text-main);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.sidebar-mode-tab.active {
+  color: #ffffff;
+  border-bottom-color: #f78166;
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+[data-theme="light"] .sidebar-mode-tab.active {
+  color: #1f2328;
+  border-bottom-color: #fd8c73;
+}
+
+/* Sidebar View Containers */
+.sidebar-view-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: calc(100% - 37px);
+  overflow: hidden;
+}
+
+/* History Search Bar */
+.history-search-bar {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.02);
+  flex-shrink: 0;
+}
+
+.history-list-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+/* History Commit Cards */
+.history-card {
+  padding: 9px 12px;
+  margin: 3px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.25);
+  background-color: transparent;
+}
+
+.history-card:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.history-card.selected {
+  background-color: #1f6feb !important;
+  color: #ffffff !important;
+  border-bottom: 1px solid transparent;
+}
+
+[data-theme="light"] .history-card.selected {
+  background-color: #0969da !important;
+  color: #ffffff !important;
+}
+
+.history-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-card-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e6edf3;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.history-card.selected .history-card-title {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .history-card-title {
+  color: #1f2328;
+}
+
+.history-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.history-card.selected .history-card-meta {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.history-card-author-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.history-card-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #30363d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #c9d1d9;
+  flex-shrink: 0;
+}
+
+.history-card.selected .history-card-avatar {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.history-card-authors {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unpushed-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #388bfd;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.history-card.selected .unpushed-badge {
+  background-color: #ffffff;
+  color: #1f6feb;
+}
+
+/* ==========================================================================
+   Commit Inspector (Right Pane)
+   ========================================================================== */
+.commit-inspector {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+}
+
+.commit-inspector-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.commit-inspector-header {
+  padding: 14px 18px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.commit-summary-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.4;
+  word-break: break-word;
+  user-select: text;
+}
+
+[data-theme="light"] .commit-summary-title {
+  color: #1f2328;
+}
+
+.commit-hash-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #58a6ff !important;
+  background: rgba(56, 139, 253, 0.1) !important;
+  border: 1px solid rgba(56, 139, 253, 0.3) !important;
+  border-radius: 4px;
+  padding: 2px 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.12s ease;
+  text-decoration: none;
+}
+
+.commit-hash-pill:hover {
+  background: rgba(56, 139, 253, 0.22) !important;
+  border-color: #58a6ff !important;
+}
+
+.commit-body-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c9d1d9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  max-height: 130px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  margin-top: 8px;
+}
+
+[data-theme="light"] .commit-body-text {
+  background: #f6f8fa;
+  color: #24292f;
+  border-color: var(--border-color);
+}
+
+.commit-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+
+.diff-stat-add {
+  color: #3fb950;
+  font-weight: 600;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+
+.diff-stat-del {
+  color: #f85149;
+  font-weight: 600;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Commit Workspace (Split Left Files Sidebar / Right Diff) */
+.commit-inspector-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.commit-files-sidebar {
+  width: 250px;
+  min-width: 180px;
+  max-width: 380px;
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.commit-files-header {
+  padding: 8px 12px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+  background-color: rgba(255, 255, 255, 0.02);
+  flex-shrink: 0;
+}
+
+.commit-files-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.commit-file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.3);
+  font-size: 12px;
+  gap: 8px;
+  transition: background-color 0.1s ease;
+}
+
+.commit-file-item:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.commit-file-item.selected {
+  background-color: rgba(56, 139, 253, 0.15);
+  border-left: 3px solid var(--accent-blue);
+}
+
+.commit-diff-container {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+}
+
+
 
 
 

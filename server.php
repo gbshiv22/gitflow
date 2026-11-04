@@ -869,29 +869,58 @@ if ($uri === '/api/sync' && $method === 'POST') {
 // GET /api/history?path=...
 if ($uri === '/api/history' && $method === 'GET') {
     $repoPath = trim($_GET['path'] ?? '');
-    $limit = (int)($_GET['limit'] ?? 50);
-    if ($limit <= 0 || $limit > 200) $limit = 50;
+    $limit = (int)($_GET['limit'] ?? 100);
+    if ($limit <= 0 || $limit > 500) $limit = 100;
 
     if (empty($repoPath)) {
         $repoPath = __DIR__;
     }
 
-    // Format: Hash%x1fAuthor%x1fDate%x1fSubject
-    $format = '%h%x1f%an%x1f%cr%x1f%s';
-    $cmd = "git log -n {$limit} --pretty=format:\"{$format}\"";
+    // Determine unpushed commit hashes if upstream exists
+    $unpushedHashes = [];
+    $unpushedRes = runCommand('git log @{u}..HEAD --pretty=format:"%H"', $repoPath);
+    if ($unpushedRes['exit_code'] === 0 && !empty($unpushedRes['output'])) {
+        $unpushedHashes = array_filter(array_map('trim', explode("\n", $unpushedRes['output'])));
+    }
+
+    // Format: Hash%x1fShortHash%x1fAuthor%x1fEmail%x1fDateIso%x1fDateRelative%x1fSubject%x1fBody%x1e
+    $format = '%H%x1f%h%x1f%an%x1f%ae%x1f%ad%x1f%cr%x1f%s%x1f%b%x1e';
+    $cmd = "git log -n {$limit} --date=iso --pretty=format:\"{$format}\"";
     $result = runCommand($cmd, $repoPath);
 
     $commits = [];
     if ($result['exit_code'] === 0 && !empty($result['output'])) {
-        $lines = explode("\n", $result['output']);
-        foreach ($lines as $line) {
-            $parts = explode("\x1f", $line);
-            if (count($parts) >= 4) {
+        $rawRecords = explode("\x1e", $result['output']);
+        foreach ($rawRecords as $record) {
+            $record = trim($record);
+            if (empty($record)) continue;
+            $parts = explode("\x1f", $record);
+            if (count($parts) >= 8) {
+                $hash = trim($parts[0]);
+                $body = trim($parts[7]);
+
+                // Parse co-authors from Co-authored-by: trailers
+                $coAuthors = [];
+                if (preg_match_all('/Co-authored-by:\s*([^\r\n<]+)/i', $body, $coMatches)) {
+                    foreach ($coMatches[1] as $cName) {
+                        $cleanCName = trim($cName);
+                        if ($cleanCName) {
+                            $coAuthors[] = $cleanCName;
+                        }
+                    }
+                }
+
                 $commits[] = [
-                    'hash' => $parts[0],
-                    'author' => $parts[1],
-                    'date' => $parts[2],
-                    'summary' => $parts[3]
+                    'hash' => $hash,
+                    'short_hash' => trim($parts[1]),
+                    'author' => trim($parts[2]),
+                    'email' => trim($parts[3]),
+                    'date_iso' => trim($parts[4]),
+                    'date_rel' => trim($parts[5]),
+                    'summary' => trim($parts[6]),
+                    'body' => $body,
+                    'co_authors' => array_values(array_unique($coAuthors)),
+                    'is_unpushed' => in_array($hash, $unpushedHashes, true)
                 ];
             }
         }
@@ -900,6 +929,146 @@ if ($uri === '/api/history' && $method === 'GET') {
     jsonResponse([
         'commits' => $commits,
         'count' => count($commits)
+    ]);
+}
+
+// GET /api/commit-details?path=...&hash=...
+if ($uri === '/api/commit-details' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    $hash = trim($_GET['hash'] ?? 'HEAD');
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    // Basic commit header & body info
+    $format = '%H%x1f%h%x1f%an%x1f%ae%x1f%ad%x1f%cr%x1f%s%x1f%b%x1f%P';
+    $safeHash = escapeshellarg($hash);
+    $headerRes = runCommand("git show {$safeHash} --no-patch --date=iso --pretty=format:\"{$format}\"", $repoPath);
+    
+    $info = [
+        'hash' => $hash,
+        'short_hash' => substr($hash, 0, 7),
+        'author' => '',
+        'email' => '',
+        'date_iso' => '',
+        'date_rel' => '',
+        'summary' => '',
+        'body' => '',
+        'parents' => [],
+        'co_authors' => []
+    ];
+
+    if ($headerRes['exit_code'] === 0 && !empty($headerRes['output'])) {
+        $p = explode("\x1f", $headerRes['output']);
+        if (count($p) >= 9) {
+            $info['hash'] = trim($p[0]);
+            $info['short_hash'] = trim($p[1]);
+            $info['author'] = trim($p[2]);
+            $info['email'] = trim($p[3]);
+            $info['date_iso'] = trim($p[4]);
+            $info['date_rel'] = trim($p[5]);
+            $info['summary'] = trim($p[6]);
+            $info['body'] = trim($p[7]);
+            $info['parents'] = array_filter(explode(' ', trim($p[8])));
+
+            // Co-authors
+            if (preg_match_all('/Co-authored-by:\s*([^\r\n<]+)/i', $info['body'], $coMatches)) {
+                foreach ($coMatches[1] as $cName) {
+                    $clean = trim($cName);
+                    if ($clean) $info['co_authors'][] = $clean;
+                }
+            }
+        }
+    }
+
+    // Numstat: additions deletions filename
+    $numstatRes = runCommand("git show {$safeHash} --numstat --format=\"\"", $repoPath);
+    // Name-status: Status\tFilename
+    $nameStatusRes = runCommand("git show {$safeHash} --name-status --format=\"\"", $repoPath);
+
+    $statusMap = [];
+    if ($nameStatusRes['exit_code'] === 0) {
+        $lines = explode("\n", trim($nameStatusRes['output']));
+        foreach ($lines as $line) {
+            $parts = preg_split('/\t+/', trim($line));
+            if (count($parts) >= 2) {
+                $st = trim($parts[0]);
+                // In renames, target file is parts[2]
+                $f = count($parts) >= 3 ? trim($parts[2]) : trim($parts[1]);
+                $statusMap[$f] = $st;
+            }
+        }
+    }
+
+    $files = [];
+    $totalAdd = 0;
+    $totalDel = 0;
+
+    if ($numstatRes['exit_code'] === 0) {
+        $lines = explode("\n", trim($numstatRes['output']));
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if (empty($line)) continue;
+            $parts = preg_split('/\t+/', $line, 3);
+            if (count($parts) >= 3) {
+                $add = is_numeric($parts[0]) ? (int)$parts[0] : 0;
+                $del = is_numeric($parts[1]) ? (int)$parts[1] : 0;
+                $filePath = trim($parts[2]);
+
+                $totalAdd += $add;
+                $totalDel += $del;
+
+                $stCode = $statusMap[$filePath] ?? 'M';
+                $statusLabel = 'modified';
+                if (str_starts_with($stCode, 'A')) $statusLabel = 'added';
+                elseif (str_starts_with($stCode, 'D')) $statusLabel = 'deleted';
+                elseif (str_starts_with($stCode, 'R')) $statusLabel = 'renamed';
+
+                $files[] = [
+                    'path' => $filePath,
+                    'status' => $statusLabel,
+                    'status_code' => $stCode,
+                    'added' => $add,
+                    'deleted' => $del
+                ];
+            }
+        }
+    }
+
+    jsonResponse([
+        'commit' => $info,
+        'total_added' => $totalAdd,
+        'total_deleted' => $totalDel,
+        'files' => $files
+    ]);
+}
+
+// GET /api/commit-diff?path=...&hash=...&file=...
+if ($uri === '/api/commit-diff' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    $hash = trim($_GET['hash'] ?? 'HEAD');
+    $file = trim($_GET['file'] ?? '');
+    $hideWhitespace = !empty($_GET['hide_whitespace']) && $_GET['hide_whitespace'] !== 'false';
+
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    $safeHash = escapeshellarg($hash);
+    $wsFlag = $hideWhitespace ? ' -w' : '';
+
+    if (!empty($file)) {
+        $safeFile = escapeshellarg($file);
+        $cmd = "git show {$safeHash}{$wsFlag} -- {$safeFile}";
+    } else {
+        $cmd = "git show {$safeHash}{$wsFlag}";
+    }
+
+    $diffRes = runCommand($cmd, $repoPath);
+
+    jsonResponse([
+        'diff' => $diffRes['output'],
+        'exit_code' => $diffRes['exit_code']
     ]);
 }
 

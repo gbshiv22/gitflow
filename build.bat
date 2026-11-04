@@ -68,12 +68,11 @@ echo [*] Compiling standalone executable with csc.exe...
 "%CSC%" /nologo /target:winexe /optimize+ /platform:x64 %ICON_ARG% /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /resource:"%PHP_ZIP%",php_runtime.zip /resource:"%APP_ZIP%",app_bundle.zip /out:"%OUT_EXE%" "%ROOT%launcher.cs"
 
 if %ERRORLEVEL% equ 0 (
-    copy /y "%OUT_EXE%" "%ROOT%GitFlow.exe" >nul 2>&1
+    if exist "%ROOT%GitFlow.exe" del /f /q "%ROOT%GitFlow.exe" >nul 2>&1
     echo.
     echo ========================================================
     echo   BUILD SUCCESSFUL!
     echo   Output executable: dist\GitFlow.exe
-    echo   Also mirrored at:  GitFlow.exe
     echo   Zero runtime dependencies - ready to distribute!
     echo ========================================================
 ) else (

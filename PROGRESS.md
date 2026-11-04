@@ -40,6 +40,8 @@ Each sub-task within a feature branch receives granular, descriptive commits wit
 | **Phase 6** | End-to-End Build & Verification | ✅ Completed | Compiled `GitFlow.exe`, verified static/API routing, and validated end-to-end functionality |
 | **Phase 7** | Terminal Docking & Fullscreen | ✅ Completed | Right/Bottom docking, Fullscreen toggle, drag resizer handles, fit addon, and overflow scrolling |
 | **Phase 8** | Settings, Profile & GitHub Auth | ✅ Completed | Options modal, Git identity config, GitHub PAT sign-in/out, user profile avatar, repository remotes, and quick external app launchers |
+| **Phase 9** | Dark & Light Theme Switching | ✅ Completed | GitHub Dark & Light themes, system OS auto-sync, quick topbar toggle, settings appearance preview cards, terminal & diff restyling |
+| **Phase 10** | Responsive & Fluid Layouts | ✅ Completed | Media query breakpoints for topbar button icon collapse, fluid sidebar, stacked diffs on narrow viewports, responsive modals & drawer |
 
 ---
 
