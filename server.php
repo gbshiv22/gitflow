@@ -1394,6 +1394,162 @@ if ($uri === '/api/remotes' && $method === 'POST') {
     jsonResponse($res);
 }
 
+// GET /api/pull-request/preview?path=...&base=...&head=...
+if ($uri === '/api/pull-request/preview' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    $base = trim($_GET['base'] ?? 'main');
+    $head = trim($_GET['head'] ?? '');
+
+    if (empty($repoPath)) {
+        $repoPath = __DIR__;
+    }
+
+    if (empty($head)) {
+        $branchCheck = runCommand('git branch --show-current', $repoPath);
+        $head = trim($branchCheck['output']) ?: 'HEAD';
+    }
+
+    // Number of commits between base and head
+    $revCountRes = runCommand("git rev-list --count {$base}...{$head}", $repoPath);
+    $commitCount = ($revCountRes['exit_code'] === 0) ? (int)trim($revCountRes['output']) : 0;
+
+    // Check mergeability (merge-tree simulates 3-way merge without touching worktree)
+    $mergeable = true;
+    $mergeTreeRes = runCommand("git merge-tree {$base} {$head}", $repoPath);
+    if ($mergeTreeRes['exit_code'] === 0 && strpos($mergeTreeRes['output'], 'changed in both') !== false) {
+        $mergeable = false;
+    }
+
+    // Get list of changed files with additions/deletions and status
+    $numstatRes = runCommand("git diff --numstat {$base}...{$head}", $repoPath);
+    $nameStatusRes = runCommand("git diff --name-status {$base}...{$head}", $repoPath);
+
+    $statusMap = [];
+    foreach (preg_split('/\r\n|\r|\n/', $nameStatusRes['output']) as $line) {
+        $line = trim($line);
+        if (empty($line)) continue;
+        $parts = preg_split('/\s+/', $line, 2);
+        if (count($parts) >= 2) {
+            $code = $parts[0][0];
+            $filePath = $parts[1];
+            $type = 'modified';
+            if ($code === 'A') $type = 'added';
+            elseif ($code === 'D') $type = 'deleted';
+            elseif ($code === 'R') $type = 'renamed';
+            $statusMap[$filePath] = $type;
+        }
+    }
+
+    $files = [];
+    $totalAdded = 0;
+    $totalDeleted = 0;
+
+    foreach (preg_split('/\r\n|\r|\n/', $numstatRes['output']) as $line) {
+        $line = trim($line);
+        if (empty($line)) continue;
+        $parts = preg_split('/\s+/', $line, 3);
+        if (count($parts) >= 3) {
+            $added = ($parts[0] === '-') ? 0 : (int)$parts[0];
+            $deleted = ($parts[1] === '-') ? 0 : (int)$parts[1];
+            $filePath = $parts[2];
+            $totalAdded += $added;
+            $totalDeleted += $deleted;
+
+            $files[] = [
+                'path' => $filePath,
+                'name' => basename(str_replace('\\', '/', $filePath)),
+                'status' => $statusMap[$filePath] ?? 'modified',
+                'added' => $added,
+                'deleted' => $deleted
+            ];
+        }
+    }
+
+    // All available branches to pick base from
+    $branchesRes = runCommand('git for-each-ref --format="%(refname:short)" refs/heads/', $repoPath);
+    $localBranches = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $branchesRes['output'])));
+
+    jsonResponse([
+        'base' => $base,
+        'head' => $head,
+        'commit_count' => $commitCount,
+        'files' => $files,
+        'file_count' => count($files),
+        'added_lines' => $totalAdded,
+        'deleted_lines' => $totalDeleted,
+        'mergeable' => $mergeable,
+        'branches' => array_values($localBranches)
+    ]);
+}
+
+// GET /api/pull-request/file-diff?path=...&base=...&head=...&file=...
+if ($uri === '/api/pull-request/file-diff' && $method === 'GET') {
+    $repoPath = trim($_GET['path'] ?? '');
+    $base = trim($_GET['base'] ?? 'main');
+    $head = trim($_GET['head'] ?? 'HEAD');
+    $file = trim($_GET['file'] ?? '');
+
+    if (empty($repoPath)) $repoPath = __DIR__;
+    if (empty($file)) jsonResponse(['error' => 'File required.'], 400);
+
+    $safeFile = escapeshellarg($file);
+    $diffRes = runCommand("git diff {$base}...{$head} -- {$safeFile}", $repoPath);
+    $diffText = $diffRes['output'];
+
+    $hunks = [];
+    $lines = preg_split('/\r\n|\r|\n/', $diffText);
+    $currentHunk = null;
+    $oldLine = 0;
+    $newLine = 0;
+
+    foreach ($lines as $line) {
+        if (preg_match('/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/', $line, $matches)) {
+            if ($currentHunk) {
+                $hunks[] = $currentHunk;
+            }
+            $oldLine = (int)$matches[1];
+            $newLine = (int)$matches[2];
+            $currentHunk = [
+                'header' => $line,
+                'lines' => []
+            ];
+        } elseif ($currentHunk) {
+            $type = 'normal';
+            $oldNum = null;
+            $newNum = null;
+
+            if (strpos($line, '+') === 0 && strpos($line, '+++') !== 0) {
+                $type = 'add';
+                $newNum = $newLine++;
+            } elseif (strpos($line, '-') === 0 && strpos($line, '---') !== 0) {
+                $type = 'del';
+                $oldNum = $oldLine++;
+            } elseif (strpos($line, '\\') === 0) {
+                $type = 'comment';
+            } else {
+                $oldNum = $oldLine++;
+                $newNum = $newLine++;
+            }
+
+            $currentHunk['lines'][] = [
+                'type' => $type,
+                'old_line' => $oldNum,
+                'new_line' => $newNum,
+                'content' => $line
+            ];
+        }
+    }
+    if ($currentHunk) {
+        $hunks[] = $currentHunk;
+    }
+
+    jsonResponse([
+        'file' => $file,
+        'hunks' => $hunks,
+        'raw' => $diffText
+    ]);
+}
+
 // POST /api/open-external
 if ($uri === '/api/open-external' && $method === 'POST') {
     $body = getJsonInput();

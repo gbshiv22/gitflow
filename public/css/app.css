@@ -2269,6 +2269,181 @@ body.resizing-row * {
   color: #1f2328;
 }
 
+/* ==========================================================================
+   Pull Request Preview Modal (Full GitHub Desktop Match)
+   ========================================================================== */
+
+.pr-preview-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 94vw;
+  max-width: 1240px;
+  height: 86vh;
+  max-height: 860px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.pr-preview-header {
+  padding: 14px 20px 12px 20px;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.pr-preview-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.pr-preview-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+}
+
+.pr-preview-sidebar {
+  width: 260px;
+  min-width: 220px;
+  max-width: 320px;
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.pr-preview-sidebar-header {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.pr-preview-files-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.pr-file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  color: var(--text-main);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  user-select: none;
+  transition: background-color 0.1s ease;
+}
+
+.pr-file-item:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.pr-file-item.active {
+  background-color: var(--bg-tertiary);
+  border-left-color: var(--accent-blue);
+  color: var(--text-heading);
+  font-weight: 500;
+}
+
+.pr-preview-diff-viewport {
+  flex: 1;
+  overflow: auto;
+  background-color: #0d1117;
+}
+
+.pr-preview-diff-viewport .diff-line {
+  min-height: 20px;
+  line-height: 20px;
+}
+
+.pr-preview-diff-viewport .diff-line-add {
+  background-color: rgba(46, 160, 67, 0.18) !important;
+  color: #3fb950 !important;
+}
+
+.pr-preview-diff-viewport .diff-line-del {
+  background-color: rgba(248, 81, 73, 0.18) !important;
+  color: #f85149 !important;
+}
+
+.pr-preview-diff-viewport .diff-line-add .diff-line-num {
+  background-color: rgba(46, 160, 67, 0.28) !important;
+  color: #3fb950 !important;
+}
+
+.pr-preview-diff-viewport .diff-line-del .diff-line-num {
+  background-color: rgba(248, 81, 73, 0.28) !important;
+  color: #f85149 !important;
+}
+
+[data-theme="light"] .pr-preview-diff-viewport {
+  background-color: #ffffff !important;
+}
+
+[data-theme="light"] .pr-preview-diff-viewport .diff-line-add {
+  background-color: #e6ffec !important;
+  color: #1a7f37 !important;
+}
+
+[data-theme="light"] .pr-preview-diff-viewport .diff-line-add .diff-line-num {
+  background-color: #ccffd8 !important;
+  color: #1a7f37 !important;
+}
+
+[data-theme="light"] .pr-preview-diff-viewport .diff-line-del {
+  background-color: #ffebe9 !important;
+  color: #cf222e !important;
+}
+
+[data-theme="light"] .pr-preview-diff-viewport .diff-line-del .diff-line-num {
+  background-color: #ffd7d5 !important;
+  color: #cf222e !important;
+}
+
+.pr-preview-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+/* Light Theme overrides for PR Preview */
+[data-theme="light"] .pr-preview-dialog {
+  background-color: #ffffff;
+  border-color: #d0d7de;
+  box-shadow: 0 16px 48px rgba(140, 149, 159, 0.3);
+}
+
+[data-theme="light"] .pr-preview-header,
+[data-theme="light"] .pr-preview-footer,
+[data-theme="light"] .pr-preview-sidebar {
+  background-color: #f6f8fa;
+  border-color: #d0d7de;
+}
+
+[data-theme="light"] .pr-preview-body,
+[data-theme="light"] .pr-preview-diff-viewport {
+  background-color: #ffffff;
+}
+
+[data-theme="light"] .pr-file-item:hover,
+[data-theme="light"] .pr-file-item.active {
+  background-color: #eaeef2;
+}
+
+
 
 /* Tablets and Narrow Windows (<= 860px) */
 @media (max-width: 860px) {

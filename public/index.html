@@ -1114,6 +1114,75 @@
     </div>
   </div>
 
+  <!-- Pull Request Preview Modal (Full GitHub Desktop Match) -->
+  <div class="custom-modal-backdrop pr-preview-modal-backdrop" id="prPreviewModalBackdrop">
+    <div class="pr-preview-dialog">
+      <!-- Modal Header -->
+      <div class="pr-preview-header">
+        <div class="d-flex align-items-center justify-content-between w-100">
+          <div class="pr-preview-title">Open a pull request</div>
+          <button type="button" class="btn-close-modal" id="btnClosePrPreviewModal" title="Close (Esc)">✕</button>
+        </div>
+        <div class="pr-preview-subtitle-row d-flex align-items-center justify-content-between mt-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted" style="font-size: 13px;">Merge</span>
+            <span class="badge bg-secondary fw-semibold" id="prCommitCountBadge" style="font-size: 11px;">1 commit</span>
+            <span class="text-muted" style="font-size: 13px;">into</span>
+            <div class="dropdown d-inline-block">
+              <button class="btn btn-sm btn-outline-secondary dropdown-toggle py-0 px-2 text-light" id="prBaseBranchDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 12px; height: 26px;">
+                base: <span id="prBaseBranchText" class="fw-semibold">main</span>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-dark shadow" id="prBaseBranchMenu" style="font-size: 12px; max-height: 220px; overflow-y: auto;">
+                <li><h6 class="dropdown-header">Choose a base branch</h6></li>
+              </ul>
+            </div>
+            <span class="text-muted" style="font-size: 13px;">from</span>
+            <span class="fw-semibold text-light" id="prHeadBranchText" style="font-size: 13px;">feature/branch</span>
+          </div>
+          <div class="d-flex align-items-center gap-2" style="font-size: 12px;">
+            <span class="text-success fw-semibold" id="prLinesAdded">+0 added lines</span>,
+            <span class="text-danger fw-semibold" id="prLinesDeleted">0 removed lines</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Body (Two columns: file list on left, diff on right) -->
+      <div class="pr-preview-body">
+        <!-- Left files column -->
+        <div class="pr-preview-sidebar">
+          <div class="pr-preview-sidebar-header">
+            <span>Showing changes from all commits</span>
+          </div>
+          <div class="pr-preview-files-list" id="prPreviewFilesList">
+            <!-- Dynamically populated files -->
+          </div>
+        </div>
+
+        <!-- Right diff column -->
+        <div class="pr-preview-diff-viewport" id="prPreviewDiffViewport">
+          <div class="pr-diff-content" id="prDiffContent">
+            <!-- Dynamically populated diff lines -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="pr-preview-footer d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <svg class="octicon text-success" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path>
+          </svg>
+          <span class="fw-semibold text-light" style="font-size: 12.5px;" id="prMergeableNotice">Able to merge.</span>
+          <span class="text-muted" style="font-size: 12px;" id="prMergeableSubtext">These branches can be automatically merged.</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" id="btnPrModalCreatePr">Create pull request</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnPrModalCancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="js/git-gui.js"></script>
   <script src="js/xterm.min.js"></script>
   <script src="js/addon-fit.js"></script>
