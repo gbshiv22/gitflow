@@ -2099,6 +2099,177 @@ body.resizing-row * {
   }
 }
 
+/* ==========================================================================
+   No Local Changes Suggestions Screen (GitHub Desktop Replica)
+   ========================================================================== */
+
+.no-changes-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100%;
+  padding: 48px 24px 32px 24px;
+  overflow-y: auto;
+}
+
+.no-changes-card {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.no-changes-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.no-changes-titles {
+  flex: 1;
+}
+
+.no-changes-title {
+  font-size: 28px;
+  font-weight: 400;
+  color: var(--text-heading);
+  margin-bottom: 8px;
+  letter-spacing: -0.3px;
+}
+
+.no-changes-subtitle {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: 0;
+}
+
+.no-changes-illustration {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+/* Primary Highlight Card (Context-Aware PR / Branch Suggestion) */
+.suggestion-card-primary {
+  background-color: rgba(56, 139, 253, 0.08);
+  border: 1px solid rgba(56, 139, 253, 0.3);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+
+.suggestion-card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.suggestion-info {
+  flex: 1;
+}
+
+.suggestion-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-heading);
+  margin-bottom: 4px;
+}
+
+.suggestion-desc {
+  font-size: 12px;
+  color: var(--text-main);
+  line-height: 1.45;
+  margin-bottom: 6px;
+}
+
+.suggestion-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.suggestion-hint kbd {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  box-shadow: none;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.suggestion-action {
+  flex-shrink: 0;
+}
+
+.suggestion-action .btn {
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Secondary Action List Group */
+.suggestions-list-group {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.suggestion-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color 0.15s ease;
+}
+
+.suggestion-list-item:last-child {
+  border-bottom: none;
+}
+
+.suggestion-list-item:hover {
+  background-color: var(--bg-tertiary);
+}
+
+/* Light Theme overrides for No Local Changes */
+[data-theme="light"] .no-changes-title {
+  color: #1f2328;
+}
+
+[data-theme="light"] .suggestion-card-primary {
+  background-color: #f0f7ff;
+  border: 1px solid #c8e1ff;
+}
+
+[data-theme="light"] .suggestion-title {
+  color: #1f2328;
+}
+
+[data-theme="light"] .suggestions-list-group {
+  background-color: #ffffff;
+  border-color: #d0d7de;
+}
+
+[data-theme="light"] .suggestion-list-item {
+  border-bottom-color: #d0d7de;
+}
+
+[data-theme="light"] .suggestion-list-item:hover {
+  background-color: #f6f8fa;
+}
+
+[data-theme="light"] .suggestion-hint kbd {
+  background-color: #f6f8fa;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+
+
 /* Tablets and Narrow Windows (<= 860px) */
 @media (max-width: 860px) {
   .brand-text {

@@ -267,6 +267,36 @@ if ($uri === '/api/status' && $method === 'GET') {
     $branchRes = runCommand('git branch --show-current', $repoPath);
     $currentBranch = trim($branchRes['output']) ?: 'HEAD';
 
+    // Check upstream tracking
+    $upstreamRes = runCommand('git rev-parse --abbrev-ref @{upstream}', $repoPath);
+    $isPublished = ($upstreamRes['exit_code'] === 0 && !empty(trim($upstreamRes['output'])));
+    $upstreamBranch = $isPublished ? trim($upstreamRes['output']) : null;
+
+    // Detect remote URL and GitHub web link
+    $remoteUrlRes = runCommand('git config --get remote.origin.url', $repoPath);
+    $remoteUrl = trim($remoteUrlRes['output'] ?? '');
+    $githubUrl = null;
+    if (!empty($remoteUrl)) {
+        if (preg_match('/github\.com[:\/]([^\/\s]+)\/([^\/\s.]+)(?:\.git)?/i', $remoteUrl, $gm)) {
+            $githubUrl = 'https://github.com/' . $gm[1] . '/' . $gm[2];
+        }
+    }
+
+    // Detect default branch (usually main or master)
+    $defaultBranch = 'main';
+    $defBranchRes = runCommand('git symbolic-ref refs/remotes/origin/HEAD', $repoPath);
+    if ($defBranchRes['exit_code'] === 0 && preg_match('#refs/remotes/origin/([^\s]+)#', $defBranchRes['output'], $dbm)) {
+        $defaultBranch = trim($dbm[1]);
+    } else {
+        $checkMain = runCommand('git show-ref --verify --quiet refs/heads/main', $repoPath);
+        if ($checkMain['exit_code'] !== 0) {
+            $checkMaster = runCommand('git show-ref --verify --quiet refs/heads/master', $repoPath);
+            if ($checkMaster['exit_code'] === 0) {
+                $defaultBranch = 'master';
+            }
+        }
+    }
+
     // Check ahead / behind counts
     $countsRes = runCommand('git rev-list --left-right --count HEAD...@{upstream}', $repoPath);
     $ahead = 0;
@@ -336,7 +366,12 @@ if ($uri === '/api/status' && $method === 'GET') {
         'ahead' => $ahead,
         'behind' => $behind,
         'files' => $files,
-        'count' => count($files)
+        'count' => count($files),
+        'remote_url' => $remoteUrl,
+        'github_url' => $githubUrl,
+        'is_published' => $isPublished,
+        'upstream_branch' => $upstreamBranch,
+        'default_branch' => $defaultBranch
     ]);
 }
 
@@ -1373,6 +1408,11 @@ if ($uri === '/api/open-external' && $method === 'POST') {
         pclose(popen('start "" explorer.exe ' . escapeshellarg($repoPath), 'r'));
     } elseif ($target === 'vscode') {
         pclose(popen('code ' . escapeshellarg($repoPath), 'r'));
+    } elseif ($target === 'github' || $target === 'browser') {
+        $url = trim($body['url'] ?? '');
+        if (!empty($url)) {
+            pclose(popen('start "" ' . escapeshellarg($url), 'r'));
+        }
     }
 
     jsonResponse(['success' => true]);
