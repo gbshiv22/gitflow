@@ -483,7 +483,9 @@ class GitGui {
       prMergeableNotice: document.getElementById('prMergeableNotice'),
       prMergeableSubtext: document.getElementById('prMergeableSubtext'),
       btnPrModalCreatePr: document.getElementById('btnPrModalCreatePr'),
-      btnPrModalCancel: document.getElementById('btnPrModalCancel')
+      btnPrModalCancel: document.getElementById('btnPrModalCancel'),
+      btnPrDiffExpandAll: document.getElementById('btnPrDiffExpandAll'),
+      btnPrDiffExpandAllText: document.getElementById('btnPrDiffExpandAllText')
     };
   }
 
@@ -756,6 +758,12 @@ class GitGui {
         if (e.target === this.dom.prPreviewModalBackdrop) {
           this.closePullRequestModal();
         }
+      });
+    }
+
+    if (this.dom.btnPrDiffExpandAll) {
+      this.dom.btnPrDiffExpandAll.addEventListener('click', () => {
+        this.toggleExpandWholeDiff('pr');
       });
     }
 
@@ -1257,12 +1265,12 @@ class GitGui {
 
     if (this.dom.btnDiffExpandAll) {
       this.dom.btnDiffExpandAll.addEventListener('click', () => {
-        this.toggleExpandWholeDiff(false);
+        this.toggleExpandWholeDiff('changes');
       });
     }
     if (this.dom.btnInspectorDiffExpandAll) {
       this.dom.btnInspectorDiffExpandAll.addEventListener('click', () => {
-        this.toggleExpandWholeDiff(true);
+        this.toggleExpandWholeDiff('inspector');
       });
     }
 
@@ -2156,9 +2164,77 @@ class GitGui {
       }
     }
 
+    this.computeIntralineDiffs(hunks);
     this.recomputeHunkExpansionTypes(hunks, contentLines);
 
     return { hunks, contentLines };
+  }
+
+  computeIntralineDiffs(hunks) {
+    if (!hunks) return;
+    hunks.forEach(hunk => {
+      const lines = hunk.lines || [];
+      let i = 0;
+      while (i < lines.length) {
+        if (lines[i].type === 'del') {
+          const dels = [];
+          while (i < lines.length && lines[i].type === 'del') {
+            dels.push(lines[i]);
+            i++;
+          }
+          const adds = [];
+          while (i < lines.length && lines[i].type === 'add') {
+            adds.push(lines[i]);
+            i++;
+          }
+
+          if (dels.length > 0 && adds.length > 0) {
+            const pairCount = Math.min(dels.length, adds.length);
+            for (let p = 0; p < pairCount; p++) {
+              this.applyWordDiffHighlight(dels[p], adds[p]);
+            }
+          }
+        } else {
+          i++;
+        }
+      }
+    });
+  }
+
+  applyWordDiffHighlight(delItem, addItem) {
+    const delText = delItem.content || '';
+    const addText = addItem.content || '';
+
+    // Find common prefix
+    let prefixLen = 0;
+    const minLen = Math.min(delText.length, addText.length);
+    while (prefixLen < minLen && delText[prefixLen] === addText[prefixLen]) {
+      prefixLen++;
+    }
+
+    // Find common suffix
+    let suffixLen = 0;
+    while (
+      suffixLen < (minLen - prefixLen) &&
+      delText[delText.length - 1 - suffixLen] === addText[addText.length - 1 - suffixLen]
+    ) {
+      suffixLen++;
+    }
+
+    const delPrefix = delText.substring(0, prefixLen);
+    const delMiddle = delText.substring(prefixLen, delText.length - suffixLen);
+    const delSuffix = delText.substring(delText.length - suffixLen);
+
+    const addPrefix = addText.substring(0, prefixLen);
+    const addMiddle = addText.substring(prefixLen, addText.length - suffixLen);
+    const addSuffix = addText.substring(addText.length - suffixLen);
+
+    if (delMiddle.length > 0) {
+      delItem.html = `-${this.escapeHtml(delPrefix)}<span class="diff-char-del">${this.escapeHtml(delMiddle)}</span>${this.escapeHtml(delSuffix)}`;
+    }
+    if (addMiddle.length > 0) {
+      addItem.html = `+${this.escapeHtml(addPrefix)}<span class="diff-char-add">${this.escapeHtml(addMiddle)}</span>${this.escapeHtml(addSuffix)}`;
+    }
   }
 
   recomputeHunkExpansionTypes(hunks, contentLines) {
@@ -2327,9 +2403,22 @@ class GitGui {
     this.renderParsedDiff(diffState, targetContainer);
   }
 
-  toggleExpandWholeDiff(isInspector = false) {
-    const data = isInspector ? this.currentInspectorDiffData : this.currentRawDiffData;
-    const container = isInspector ? this.dom.inspectorDiffContent : this.dom.diffContent;
+  toggleExpandWholeDiff(mode = 'changes') {
+    let data, container, textEl;
+    if (mode === 'pr') {
+      data = this.currentPrDiffData;
+      container = this.dom.prDiffContent;
+      textEl = this.dom.btnPrDiffExpandAllText;
+    } else if (mode === 'inspector') {
+      data = this.currentInspectorDiffData;
+      container = this.dom.inspectorDiffContent;
+      textEl = this.dom.btnInspectorExpandAllText;
+    } else {
+      data = this.currentRawDiffData;
+      container = this.dom.diffContent;
+      textEl = this.dom.btnDiffExpandAllText;
+    }
+
     if (!data || !data._parsedDiffState) return;
 
     const diffState = data._parsedDiffState;
@@ -2340,9 +2429,11 @@ class GitGui {
       const parsed = this.parseDiffToHunks(diffState.rawDiff, diffState.fileContent);
       diffState.hunks = parsed.hunks;
       diffState.isWholeExpanded = false;
+      if (textEl) textEl.textContent = 'Expand whole file';
       this.renderParsedDiff(diffState, container);
     } else {
       diffState.isWholeExpanded = true;
+      if (textEl) textEl.textContent = 'Collapse to changes';
       let guard = 0;
       while (guard++ < 200) {
         const hunks = diffState.hunks;
@@ -2455,7 +2546,7 @@ class GitGui {
           <div class="diff-line ${lineClass}">
             <span class="diff-line-num">${item.oldNum || ''}</span>
             <span class="diff-line-num">${item.newNum || ''}</span>
-            <span class="diff-line-content">${this.escapeHtml(item.text)}</span>
+            <span class="diff-line-content">${item.html || this.escapeHtml(item.text)}</span>
           </div>
         `;
       }
@@ -2542,7 +2633,7 @@ class GitGui {
           const leftHtml = del ? `
             <div class="split-diff-pane left-pane diff-line-del">
               <span class="diff-line-num">${del.oldNum || ''}</span>
-              <span class="diff-line-content">${this.escapeHtml(del.text)}</span>
+              <span class="diff-line-content">${del.html || this.escapeHtml(del.text)}</span>
             </div>
           ` : `
             <div class="split-diff-pane left-pane split-diff-empty">
@@ -2554,7 +2645,7 @@ class GitGui {
           const rightHtml = add ? `
             <div class="split-diff-pane diff-line-add">
               <span class="diff-line-num">${add.newNum || ''}</span>
-              <span class="diff-line-content">${this.escapeHtml(add.text)}</span>
+              <span class="diff-line-content">${add.html || this.escapeHtml(add.text)}</span>
             </div>
           ` : `
             <div class="split-diff-pane split-diff-empty">
@@ -2860,41 +2951,13 @@ class GitGui {
     try {
       const res = await fetch(`/api/pull-request/file-diff?path=${encodeURIComponent(this.currentRepo)}&base=${encodeURIComponent(this.prBaseBranch)}&head=${encodeURIComponent(this.currentBranch)}&file=${encodeURIComponent(filePath)}`);
       const data = await res.json();
+      this.currentPrDiffData = data;
 
-      if (!data.hunks || data.hunks.length === 0) {
-        this.dom.prDiffContent.innerHTML = '<div class="p-4 text-center text-muted">Empty file or no changes.</div>';
-        return;
+      if (this.dom.btnPrDiffExpandAllText) {
+        this.dom.btnPrDiffExpandAllText.textContent = 'Expand whole file';
       }
 
-      let html = '<div class="diff-viewer-table font-monospace" style="font-size: 12px;">';
-      data.hunks.forEach(hunk => {
-        html += `<div class="diff-line diff-line-hunk text-muted bg-secondary bg-opacity-25 px-3 py-1 border-top border-bottom border-secondary border-opacity-50" style="font-size: 11px;">${this.escapeHtml(hunk.header)}</div>`;
-        hunk.lines.forEach(line => {
-          let lineClass = 'diff-line-normal';
-          let prefix = '&nbsp;';
-          if (line.type === 'add') {
-            lineClass = 'diff-line-add text-success bg-success bg-opacity-10';
-            prefix = '+';
-          } else if (line.type === 'del') {
-            lineClass = 'diff-line-del text-danger bg-danger bg-opacity-10';
-            prefix = '-';
-          }
-          const oldN = line.old_line !== null ? line.old_line : '';
-          const newN = line.new_line !== null ? line.new_line : '';
-
-          html += `
-            <div class="diff-line ${lineClass} d-flex align-items-stretch">
-              <span class="diff-line-num text-muted text-end px-2 select-none border-end border-secondary border-opacity-25" style="width: 44px; min-width: 44px; opacity: 0.6;">${oldN}</span>
-              <span class="diff-line-num text-muted text-end px-2 select-none border-end border-secondary border-opacity-25" style="width: 44px; min-width: 44px; opacity: 0.6;">${newN}</span>
-              <span class="px-2 select-none font-monospace" style="width: 20px; min-width: 20px;">${prefix}</span>
-              <span class="diff-text flex-grow-1 px-1 text-break" style="white-space: pre-wrap;">${this.escapeHtml(line.content.substring(1))}</span>
-            </div>
-          `;
-        });
-      });
-      html += '</div>';
-      this.dom.prDiffContent.innerHTML = html;
-
+      this.renderDiff(data, filePath, this.dom.prDiffContent);
     } catch (err) {
       this.dom.prDiffContent.innerHTML = `<div class="p-3 text-danger">Failed to load diff: ${err.message}</div>`;
     }

@@ -15,6 +15,8 @@
   --diff-del-text: #f85149;
   --diff-hunk-bg: rgba(56, 139, 253, 0.1);
   --diff-hunk-text: #79c0ff;
+  --diff-char-add-bg: rgba(46, 160, 67, 0.4);
+  --diff-char-del-bg: rgba(248, 81, 73, 0.4);
   --drawer-height: 320px;
   --drawer-width: 520px;
   --sidebar-width: 320px;
@@ -37,6 +39,8 @@ body.theme-light {
   --diff-del-text: #cf222e;
   --diff-hunk-bg: rgba(56, 139, 253, 0.12);
   --diff-hunk-text: #0969da;
+  --diff-char-add-bg: #abf2bc;
+  --diff-char-del-bg: #ffc0c8;
 }
 
 * {
@@ -669,6 +673,16 @@ body.resizing-row * {
 .diff-line-del {
   background-color: var(--diff-del-bg);
   color: var(--diff-del-text);
+}
+
+.diff-char-add {
+  background-color: var(--diff-char-add-bg) !important;
+  border-radius: 2px;
+}
+
+.diff-char-del {
+  background-color: var(--diff-char-del-bg) !important;
+  border-radius: 2px;
 }
 
 .diff-line-hunk {

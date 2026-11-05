@@ -1581,57 +1581,29 @@ if ($uri === '/api/pull-request/file-diff' && $method === 'GET') {
     $diffRes = runCommand("git diff {$base}...{$head} -- {$safeFile}", $repoPath);
     $diffText = $diffRes['output'];
 
-    $hunks = [];
-    $lines = preg_split('/\r\n|\r|\n/', $diffText);
-    $currentHunk = null;
-    $oldLine = 0;
-    $newLine = 0;
+    // Get file content at head branch for hunk expansion
+    $contentRes = runCommand("git show {$head}:" . escapeshellarg($file), $repoPath);
+    $fileContent = ($contentRes['exit_code'] === 0) ? $contentRes['output'] : null;
 
-    foreach ($lines as $line) {
-        if (preg_match('/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/', $line, $matches)) {
-            if ($currentHunk) {
-                $hunks[] = $currentHunk;
-            }
-            $oldLine = (int)$matches[1];
-            $newLine = (int)$matches[2];
-            $currentHunk = [
-                'header' => $line,
-                'lines' => []
-            ];
-        } elseif ($currentHunk) {
-            $type = 'normal';
-            $oldNum = null;
-            $newNum = null;
+    // Check if binary or image
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    $binaryExts = ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp', 'bmp', 'pdf', 'zip', 'tar', 'gz', '7z', 'exe', 'dll', 'bin', 'woff', 'woff2', 'ttf', 'eot'];
+    $isImage = in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp', 'bmp', 'svg'], true);
+    $isBinary = in_array($ext, $binaryExts, true);
+    $imageUrl = null;
 
-            if (strpos($line, '+') === 0 && strpos($line, '+++') !== 0) {
-                $type = 'add';
-                $newNum = $newLine++;
-            } elseif (strpos($line, '-') === 0 && strpos($line, '---') !== 0) {
-                $type = 'del';
-                $oldNum = $oldLine++;
-            } elseif (strpos($line, '\\') === 0) {
-                $type = 'comment';
-            } else {
-                $oldNum = $oldLine++;
-                $newNum = $newLine++;
-            }
-
-            $currentHunk['lines'][] = [
-                'type' => $type,
-                'old_line' => $oldNum,
-                'new_line' => $newNum,
-                'content' => $line
-            ];
-        }
-    }
-    if ($currentHunk) {
-        $hunks[] = $currentHunk;
+    if ($isImage && $fileContent !== null && strlen($fileContent) < 5 * 1024 * 1024) {
+        $mime = ($ext === 'svg') ? 'image/svg+xml' : 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext);
+        $imageUrl = 'data:' . $mime . ';base64,' . base64_encode($fileContent);
     }
 
     jsonResponse([
         'file' => $file,
-        'hunks' => $hunks,
-        'raw' => $diffText
+        'diff' => $diffText,
+        'file_content' => $fileContent,
+        'is_binary' => $isBinary,
+        'is_image' => $isImage,
+        'image_url' => $imageUrl
     ]);
 }
 

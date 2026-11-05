@@ -338,7 +338,7 @@
               <span class="user-avatar-circle" style="width:34px;height:34px;font-size:14px;" id="profileMenuInitial">?</span>
             </div>
             <div style="overflow:hidden; flex:1;">
-              <div style="font-weight:600; color:#fff; text-overflow:ellipsis; overflow:hidden;" id="profileMenuName">Git User</div>
+              <div style="font-weight:600; color:var(--text-heading); text-overflow:ellipsis; overflow:hidden;" id="profileMenuName">Git User</div>
               <div style="font-size:11px; color:var(--text-muted); text-overflow:ellipsis; overflow:hidden;" id="profileMenuEmail">No email</div>
             </div>
           </div>
@@ -923,7 +923,7 @@
             <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/>
             <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319z"/>
           </svg>
-          <span style="font-weight: 600; font-size: 14px; color: #fff;">Options & Preferences</span>
+          <span style="font-weight: 600; font-size: 14px; color: var(--text-heading);">Options & Preferences</span>
         </div>
         <button type="button" class="topbar-btn" id="btnCloseSettingsModal" style="padding: 2px 7px;" title="Close"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path></svg></button>
       </div>
@@ -963,7 +963,7 @@
                 <div class="d-flex align-items-center gap-3">
                   <img id="modalGithubAvatar" src="" class="rounded-circle border border-secondary" style="width: 48px; height: 48px;" alt="Avatar">
                   <div>
-                    <div style="font-weight: 600; font-size: 14px; color: #fff;" id="modalGithubName">Name</div>
+                    <div style="font-weight: 600; font-size: 14px; color: var(--text-heading);" id="modalGithubName">Name</div>
                     <div class="text-muted" style="font-size: 12px;" id="modalGithubLogin">@login</div>
                   </div>
                 </div>
@@ -1191,7 +1191,7 @@
                   <img src="gitflow.png" class="brand-logo" width="36" height="36" style="border-radius: 6px;" alt="GitFlow Logo" onerror="this.onerror=null;this.src='gitflow.ico';">
                 </div>
                 <div>
-                  <div style="font-weight: 700; font-size: 16px; color: #fff;">GitFlow Desktop</div>
+                  <div style="font-weight: 700; font-size: 16px; color: var(--text-heading);">GitFlow Desktop</div>
                   <div class="text-muted" style="font-size: 12px;">Version 1.1.0 • Standalone Edition</div>
                 </div>
               </div>
@@ -1261,8 +1261,19 @@
         </div>
 
         <!-- Right diff column -->
-        <div class="pr-preview-diff-viewport" id="prPreviewDiffViewport">
-          <div class="pr-diff-content" id="prDiffContent">
+        <div class="pr-preview-diff-viewport d-flex flex-column" id="prPreviewDiffViewport">
+          <div class="pr-diff-toolbar d-flex align-items-center justify-content-between px-3 py-1 border-bottom" style="background-color: var(--bg-secondary); border-color: var(--border-color) !important; min-height: 32px; flex-shrink: 0;">
+            <span class="text-muted" style="font-size: 11.5px;" id="prDiffToolbarTitle">Showing changes from all commits</span>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnPrDiffExpandAll" title="Expand whole file (toggle)" style="height: 22px; font-size: 11px;">
+                <svg class="octicon me-1" width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M1.75 2.5a.75.75 0 0 0 0 1.5h12.5a.75.75 0 0 0 0-1.5H1.75Zm0 5a.75.75 0 0 0 0 1.5h12.5a.75.75 0 0 0 0-1.5H1.75Zm0 5a.75.75 0 0 0 0 1.5h12.5a.75.75 0 0 0 0-1.5H1.75Z"></path>
+                </svg>
+                <span id="btnPrDiffExpandAllText">Expand whole file</span>
+              </button>
+            </div>
+          </div>
+          <div class="pr-diff-content flex-grow-1 overflow-auto" id="prDiffContent">
             <!-- Dynamically populated diff lines -->
           </div>
         </div>
