@@ -1219,23 +1219,27 @@
       <div class="pr-preview-header">
         <div class="d-flex align-items-center justify-content-between w-100">
           <div class="pr-preview-title">Open a pull request</div>
-          <button type="button" class="btn-close-modal" id="btnClosePrPreviewModal" title="Close (Esc)">✕</button>
+          <button type="button" class="pr-preview-close-btn" id="btnClosePrPreviewModal" title="Close (Esc)">
+            <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.06 0L8 6.94 4.78 3.72a.75.75 0 0 1 0-1.06Z"></path>
+            </svg>
+          </button>
         </div>
         <div class="pr-preview-subtitle-row d-flex align-items-center justify-content-between mt-2">
           <div class="d-flex align-items-center gap-2">
-            <span class="text-muted" style="font-size: 13px;">Merge</span>
-            <span class="badge bg-secondary fw-semibold" id="prCommitCountBadge" style="font-size: 11px;">1 commit</span>
-            <span class="text-muted" style="font-size: 13px;">into</span>
+            <span class="pr-meta-label">Merge</span>
+            <span class="badge pr-commit-count-badge" id="prCommitCountBadge">1 commit</span>
+            <span class="pr-meta-label">into</span>
             <div class="dropdown d-inline-block">
-              <button class="btn btn-sm btn-outline-secondary dropdown-toggle py-0 px-2 text-light" id="prBaseBranchDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 12px; height: 26px;">
+              <button class="topbar-btn dropdown-toggle py-0 px-2" id="prBaseBranchDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 12px; height: 26px;">
                 base: <span id="prBaseBranchText" class="fw-semibold">main</span>
               </button>
               <ul class="dropdown-menu dropdown-menu-dark shadow" id="prBaseBranchMenu" style="font-size: 12px; max-height: 220px; overflow-y: auto;">
                 <li><h6 class="dropdown-header">Choose a base branch</h6></li>
               </ul>
             </div>
-            <span class="text-muted" style="font-size: 13px;">from</span>
-            <span class="fw-semibold text-light" id="prHeadBranchText" style="font-size: 13px;">feature/branch</span>
+            <span class="pr-meta-label">from</span>
+            <span class="pr-head-branch-tag fw-semibold" id="prHeadBranchText">feature/branch</span>
           </div>
           <div class="d-flex align-items-center gap-2" style="font-size: 12px;">
             <span class="text-success fw-semibold" id="prLinesAdded">+0 added lines</span>,
@@ -1267,11 +1271,11 @@
       <!-- Modal Footer -->
       <div class="pr-preview-footer d-flex align-items-center justify-content-between">
         <div class="d-flex align-items-center gap-2">
-          <svg class="octicon text-success" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <svg class="octicon text-success flex-shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
             <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path>
           </svg>
-          <span class="fw-semibold text-light" style="font-size: 12.5px;" id="prMergeableNotice">Able to merge.</span>
-          <span class="text-muted" style="font-size: 12px;" id="prMergeableSubtext">These branches can be automatically merged.</span>
+          <span class="fw-semibold pr-merge-status-notice" id="prMergeableNotice">Able to merge.</span>
+          <span class="pr-merge-subtext" id="prMergeableSubtext">These branches can be automatically merged.</span>
         </div>
         <div class="d-flex align-items-center gap-2">
           <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" id="btnPrModalCreatePr">Create pull request</button>
