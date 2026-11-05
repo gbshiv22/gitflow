@@ -554,13 +554,15 @@ class GitGui {
     this.dom.btnSyncPush.addEventListener('click', () => this.handleSync('push'));
 
     // Open local repo
-    this.dom.btnOpenLocalRepo.addEventListener('click', (e) => {
-      e.preventDefault();
-      const enteredPath = prompt('Enter absolute path to Git repository:', this.currentRepo);
-      if (enteredPath && enteredPath.trim()) {
-        this.switchRepository(enteredPath.trim());
-      }
-    });
+    if (this.dom.btnOpenLocalRepo) {
+      this.dom.btnOpenLocalRepo.addEventListener('click', (e) => {
+        e.preventDefault();
+        const enteredPath = prompt('Enter absolute path to Git repository:', this.currentRepo);
+        if (enteredPath && enteredPath.trim()) {
+          this.switchRepository(enteredPath.trim());
+        }
+      });
+    }
 
     // Master staging checkbox
     this.dom.masterStageCheckbox.addEventListener('change', (e) => {
@@ -1614,11 +1616,11 @@ class GitGui {
   }
 
   updateRepoDisplay(name, fullPath, branch) {
-    this.dom.currentRepoName.textContent = name;
-    this.dom.currentRepoPathDisplay.textContent = fullPath;
+    if (this.dom.currentRepoName) this.dom.currentRepoName.textContent = name;
+    if (this.dom.currentRepoPathDisplay) this.dom.currentRepoPathDisplay.textContent = fullPath;
     this.currentBranch = branch;
-    this.dom.currentBranchName.textContent = branch;
-    this.dom.commitBranchBadge.textContent = branch;
+    if (this.dom.currentBranchName) this.dom.currentBranchName.textContent = branch;
+    if (this.dom.commitBranchBadge) this.dom.commitBranchBadge.textContent = branch;
 
     // Save into recent repositories history in localStorage
     this.saveRecentRepo(name, fullPath);

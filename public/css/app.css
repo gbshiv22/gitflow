@@ -119,12 +119,20 @@ body {
 .brand-badge {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-weight: 700;
   font-size: 14px;
   color: var(--text-heading);
   letter-spacing: -0.2px;
   margin-right: 12px;
+}
+
+.brand-badge .brand-logo,
+.brand-badge img {
+  display: inline-block;
+  vertical-align: middle;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .brand-badge svg {
@@ -2450,13 +2458,18 @@ body.resizing-row * {
   height: 520px !important;
   max-height: 80vh !important;
   padding: 0 !important;
-  display: flex !important;
+  display: none !important;
   flex-direction: column !important;
   overflow: hidden !important;
   background-color: var(--bg-secondary) !important;
   border: 1px solid var(--border-color) !important;
   border-radius: 6px !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4) !important;
+}
+
+.branch-dropdown-panel.show,
+.repo-dropdown-panel.show {
+  display: flex !important;
 }
 
 .branch-dropdown-tabs {

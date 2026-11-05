@@ -36,6 +36,22 @@ if ($uri === '/' || $uri === '') {
     }
 }
 
+// Special alias for favicon and site icon
+if ($uri === '/favicon.ico' || $uri === '/gitflow.ico') {
+    $iconName = ltrim($uri, '/');
+    $targetIcon = $publicDir . DIRECTORY_SEPARATOR . $iconName;
+    if (!file_exists($targetIcon)) {
+        $targetIcon = $publicDir . DIRECTORY_SEPARATOR . 'gitflow.ico';
+    }
+    if (!file_exists($targetIcon)) {
+        $targetIcon = $baseDir . DIRECTORY_SEPARATOR . 'gitflow.ico';
+    }
+    if (file_exists($targetIcon)) {
+        serveFile($targetIcon, 'image/x-icon');
+        exit;
+    }
+}
+
 // Check if static file exists in public/
 $filePath = realpath($publicDir . $uri);
 if ($filePath && strpos($filePath, $publicDir) === 0 && is_file($filePath)) {
@@ -85,7 +101,12 @@ function getMimeType($file) {
 }
 
 function serveFile($path, $mime) {
-    header("Content-Type: {$mime}; charset=utf-8");
+    $isText = (strpos($mime, 'text/') === 0 || $mime === 'application/javascript' || $mime === 'application/json' || $mime === 'image/svg+xml');
+    if ($isText) {
+        header("Content-Type: {$mime}; charset=utf-8");
+    } else {
+        header("Content-Type: {$mime}");
+    }
     header('Content-Length: ' . filesize($path));
     readfile($path);
 }
