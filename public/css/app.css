@@ -2438,6 +2438,255 @@ body.resizing-row * {
   background-color: #ffffff;
 }
 
+/* ==========================================================================
+   Branch & Repository Dropdown Panels (Exact GitHub Desktop Match)
+   ========================================================================== */
+
+.branch-dropdown-panel,
+.repo-dropdown-panel {
+  width: 360px !important;
+  min-width: 340px !important;
+  max-width: 420px !important;
+  height: 520px !important;
+  max-height: 80vh !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  background-color: var(--bg-secondary) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4) !important;
+}
+
+.branch-dropdown-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.branch-tab-btn {
+  flex: 1;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.branch-tab-btn:hover {
+  color: var(--text-main);
+}
+
+.branch-tab-btn.active {
+  color: var(--text-heading);
+  border-bottom-color: var(--accent-blue);
+  font-weight: 600;
+}
+
+.branch-dropdown-search-row,
+.repo-dropdown-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.branch-search-input,
+.repo-search-input {
+  width: 100%;
+  height: 30px;
+  padding: 4px 10px 4px 28px;
+  font-size: 12.5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.branch-search-input:focus,
+.repo-search-input:focus {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.25);
+}
+
+.branch-search-icon,
+.repo-search-icon {
+  position: absolute;
+  left: 9px;
+  top: 8px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.btn-new-branch-quick,
+.btn-add-repo-quick {
+  height: 30px;
+  font-size: 12px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-weight: 500;
+  border-color: var(--border-color);
+  color: var(--text-main);
+  background-color: var(--bg-primary);
+}
+
+.btn-new-branch-quick:hover,
+.btn-add-repo-quick:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-heading);
+  border-color: var(--accent-blue);
+}
+
+.branch-dropdown-scrollable,
+.repo-dropdown-scrollable {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+  background-color: var(--bg-secondary);
+}
+
+.branch-group-header,
+.repo-group-header {
+  padding: 10px 14px 4px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: capitalize;
+  letter-spacing: 0.2px;
+}
+
+.branch-item-row,
+.repo-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  color: var(--text-main);
+  cursor: pointer;
+  text-decoration: none;
+  user-select: none;
+  transition: background-color 0.1s ease;
+}
+
+.branch-item-row:hover,
+.repo-item-row:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-heading);
+}
+
+.branch-item-row.active,
+.repo-item-row.active {
+  background-color: rgba(56, 139, 253, 0.12);
+  color: var(--text-heading);
+  font-weight: 500;
+}
+
+.branch-item-left,
+.repo-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  flex-grow: 1;
+}
+
+.branch-item-name,
+.repo-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-item-time {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.branch-dropdown-footer {
+  border-top: 1px solid var(--border-color);
+  padding: 8px 12px;
+  background-color: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.btn-merge-into-branch {
+  width: 100%;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  border-radius: 4px;
+  padding: 7px 12px;
+  font-size: 12px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-merge-into-branch:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-heading);
+  border-color: var(--accent-blue);
+}
+
+/* Light theme overrides for dropdown panels */
+[data-theme="light"] .branch-dropdown-panel,
+[data-theme="light"] .repo-dropdown-panel {
+  background-color: #ffffff !important;
+  border-color: #d0d7de !important;
+  box-shadow: 0 12px 32px rgba(140, 149, 159, 0.3) !important;
+}
+
+[data-theme="light"] .branch-dropdown-tabs,
+[data-theme="light"] .branch-dropdown-search-row,
+[data-theme="light"] .repo-dropdown-search-row,
+[data-theme="light"] .branch-dropdown-footer,
+[data-theme="light"] .branch-dropdown-scrollable,
+[data-theme="light"] .repo-dropdown-scrollable {
+  background-color: #ffffff;
+  border-color: #d0d7de;
+}
+
+[data-theme="light"] .branch-search-input,
+[data-theme="light"] .repo-search-input,
+[data-theme="light"] .btn-merge-into-branch,
+[data-theme="light"] .btn-new-branch-quick,
+[data-theme="light"] .btn-add-repo-quick {
+  background-color: #f6f8fa;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+
+[data-theme="light"] .branch-item-row:hover,
+[data-theme="light"] .repo-item-row:hover {
+  background-color: #f6f8fa;
+  color: #1f2328;
+}
+
+[data-theme="light"] .branch-item-row.active,
+[data-theme="light"] .repo-item-row.active {
+  background-color: #ddf4ff;
+  color: #0969da;
+}
+
+
 [data-theme="light"] .pr-file-item:hover,
 [data-theme="light"] .pr-file-item.active {
   background-color: #eaeef2;

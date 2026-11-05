@@ -695,31 +695,95 @@ if ($uri === '/api/branches' && $method === 'GET') {
         $repoPath = __DIR__;
     }
 
-    $branchesRes = runCommand('git branch -a', $repoPath);
     $currentRes = runCommand('git branch --show-current', $repoPath);
     $current = trim($currentRes['output']) ?: 'HEAD';
 
-    $lines = array_filter(explode("\n", $branchesRes['output']));
-    $local = [];
-    $remote = [];
+    // Detect default branch (main or master)
+    $defaultBranch = 'main';
+    $defBranchRes = runCommand('git symbolic-ref refs/remotes/origin/HEAD', $repoPath);
+    if ($defBranchRes['exit_code'] === 0 && preg_match('#refs/remotes/origin/([^\s]+)#', $defBranchRes['output'], $dbm)) {
+        $defaultBranch = trim($dbm[1]);
+    } else {
+        $checkMain = runCommand('git show-ref --verify --quiet refs/heads/main', $repoPath);
+        if ($checkMain['exit_code'] !== 0) {
+            $checkMaster = runCommand('git show-ref --verify --quiet refs/heads/master', $repoPath);
+            if ($checkMaster['exit_code'] === 0) {
+                $defaultBranch = 'master';
+            }
+        }
+    }
+
+    // Query all branches with last committer date relative & unix timestamp
+    $refRes = runCommand('git for-each-ref --sort=-committerdate --format="%(refname:short)|%(committerdate:relative)|%(committerdate:raw)" refs/heads/ refs/remotes/origin/', $repoPath);
+    $lines = array_filter(preg_split('/\r\n|\r|\n/', $refRes['output']));
+
+    $allBranches = [];
+    $seen = [];
+    $defaultObj = null;
+    $recentBranches = [];
+    $otherBranches = [];
 
     foreach ($lines as $line) {
-        $trimmed = trim(str_replace('*', '', $line));
-        if (empty($trimmed) || strpos($trimmed, '->') !== false) {
+        $parts = explode('|', $line);
+        if (count($parts) < 2) continue;
+        $name = trim($parts[0]);
+        $relativeDate = trim($parts[1]);
+        $rawDate = trim($parts[2] ?? '');
+        $timestamp = (int)explode(' ', $rawDate)[0];
+
+        // Filter out HEAD symref and raw remote name
+        if ($name === 'origin' || strpos($name, 'origin/HEAD') !== false) {
             continue;
         }
 
-        if (strpos($trimmed, 'remotes/') === 0) {
-            $remote[] = $trimmed;
-        } else {
-            $local[] = $trimmed;
+        if (isset($seen[$name])) continue;
+        $seen[$name] = true;
+
+        $isRemote = (strpos($name, 'origin/') === 0 || strpos($name, 'remotes/') === 0);
+        $isCurrent = ($name === $current);
+        $isDefault = ($name === $defaultBranch);
+
+        $branchObj = [
+            'name' => $name,
+            'relative_date' => $relativeDate,
+            'timestamp' => $timestamp,
+            'is_remote' => $isRemote,
+            'is_current' => $isCurrent,
+            'is_default' => $isDefault
+        ];
+
+        $allBranches[] = $branchObj;
+
+        if ($isDefault && !$isRemote && !$defaultObj) {
+            $defaultObj = $branchObj;
         }
+    }
+
+    // Partition local branches into Default, Recent (top 5), and Other
+    $localBranches = array_filter($allBranches, function($b) { return !$b['is_remote']; });
+    $remoteBranches = array_filter($allBranches, function($b) { return $b['is_remote']; });
+
+    foreach ($localBranches as $b) {
+        if ($b['is_default']) continue;
+        if (count($recentBranches) < 5) {
+            $recentBranches[] = $b;
+        } else {
+            $otherBranches[] = $b;
+        }
+    }
+
+    // Append remote branches to Other
+    foreach ($remoteBranches as $b) {
+        $otherBranches[] = $b;
     }
 
     jsonResponse([
         'current' => $current,
-        'local' => array_values(array_unique($local)),
-        'remote' => array_values(array_unique($remote))
+        'default_branch_name' => $defaultBranch,
+        'default_branch' => $defaultObj,
+        'recent' => array_values($recentBranches),
+        'other' => array_values($otherBranches),
+        'all' => array_values($allBranches)
     ]);
 }
 

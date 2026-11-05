@@ -121,32 +121,127 @@
       <!-- Current Repository Selector -->
       <div class="dropdown">
         <button class="topbar-btn dropdown-toggle" id="repoDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
             <path fill-rule="evenodd" d="M2 2.5A2.5 2.5 0 014.5 0h8.75a.75.75 0 01.75.75v12.5a.75.75 0 01-.75.75h-2.5a.75.75 0 110-1.5h1.75v-2h-8a1 1 0 00-.714 1.7.75.75 0 01-1.072 1.05A2.495 2.495 0 012 11.5v-9zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 011-1h8zM5 12.25v3.25a.25.25 0 00.4.2l1.45-1.087a.25.25 0 01.3 0L8.6 15.7a.25.25 0 00.4-.2v-3.25a.25.25 0 00-.25-.25h-3.5a.25.25 0 00-.25.25z"></path>
           </svg>
           <span id="currentRepoName">Loading repo...</span>
         </button>
-        <ul class="dropdown-menu dropdown-menu-dark" id="recentReposMenu" style="font-size: 12px; min-width: 280px;">
-          <li><h6 class="dropdown-header">Current Repository</h6></li>
-          <li><a class="dropdown-item active" href="#" id="currentRepoPathDisplay">C:\...</a></li>
-          <li><hr class="dropdown-divider"></li>
-          <li><a class="dropdown-item" href="#" id="btnOpenLocalRepo"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"></path></svg> Open Local Repository...</a></li>
-        </ul>
+
+        <div class="dropdown-menu dropdown-menu-dark repo-dropdown-panel shadow" id="recentReposMenu">
+          <!-- Search Filter & Add Action Row -->
+          <div class="repo-dropdown-search-row">
+            <div class="repo-search-input-wrapper flex-grow-1 position-relative">
+              <svg class="octicon repo-search-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"></path>
+              </svg>
+              <input type="text" class="repo-search-input" id="repoSearchInput" placeholder="Filter" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="dropdown">
+              <button class="btn btn-sm btn-outline-secondary dropdown-toggle btn-add-repo-quick" type="button" id="btnAddRepoDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                Add <span style="font-size: 9px; margin-left: 2px;">▼</span>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark shadow" style="font-size: 12px;">
+                <li><a class="dropdown-item" href="#" id="menuAddOpenLocal"><svg class="octicon me-2" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"></path></svg> Add existing repository...</a></li>
+                <li><a class="dropdown-item" href="#" id="menuAddClone"><svg class="octicon me-2" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Z"></path></svg> Clone repository...</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Repositories Scrollable List -->
+          <div class="repo-dropdown-scrollable" id="repoListScrollable">
+            <!-- Section 1: Recent -->
+            <div class="repo-group-section" id="groupRecentRepos">
+              <div class="repo-group-header">Recent</div>
+              <div class="repo-group-items" id="itemsRecentRepos"></div>
+            </div>
+
+            <!-- Section 2: User Account Repos -->
+            <div class="repo-group-section" id="groupUserRepos" style="display: none;">
+              <div class="repo-group-header" id="headerUserRepos">Repositories</div>
+              <div class="repo-group-items" id="itemsUserRepos"></div>
+            </div>
+
+            <!-- Section 3: Other Repos -->
+            <div class="repo-group-section" id="groupOtherRepos">
+              <div class="repo-group-header">Other</div>
+              <div class="repo-group-items" id="itemsOtherRepos"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Current Branch Selector -->
       <div class="dropdown">
         <button class="topbar-btn dropdown-toggle" id="branchDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
             <path fill-rule="evenodd" d="M11.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122V6A2.5 2.5 0 0110 8.5H6a1 1 0 00-1 1v1.128a2.251 2.251 0 11-1.5 0V5.372a2.25 2.25 0 111.5 0v1.836A2.492 2.492 0 016 7h4a1 1 0 001-1v-.628A2.25 2.25 0 019.5 3.25zM4.25 12a.75.75 0 100 1.5.75.75 0 000-1.5zM3.5 3.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0z"></path>
           </svg>
           <span id="currentBranchName">main</span>
         </button>
-        <ul class="dropdown-menu dropdown-menu-dark" id="branchListMenu" style="font-size: 12px; min-width: 220px; max-height: 350px; overflow-y: auto;">
-          <li><a class="dropdown-item text-primary" href="#" id="btnNewBranchModal"><svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z"></path></svg> New Branch...</a></li>
-          <li><hr class="dropdown-divider"></li>
-          <div id="branchListItems"></div>
-        </ul>
+
+        <div class="dropdown-menu dropdown-menu-dark branch-dropdown-panel shadow" id="branchListMenu">
+          <!-- Top Tabs (Branches vs Pull Requests) -->
+          <div class="branch-dropdown-tabs">
+            <button type="button" class="branch-tab-btn active" id="tabBranchListBranches">Branches</button>
+            <button type="button" class="branch-tab-btn" id="tabBranchListPrs">Pull requests</button>
+          </div>
+
+          <!-- Search Filter & New Branch Row -->
+          <div class="branch-dropdown-search-row">
+            <div class="branch-search-input-wrapper flex-grow-1 position-relative">
+              <svg class="octicon branch-search-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"></path>
+              </svg>
+              <input type="text" class="branch-search-input" id="branchSearchInput" placeholder="Filter" autocomplete="off" spellcheck="false">
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary btn-new-branch-quick" id="btnNewBranchModal">New branch</button>
+          </div>
+
+          <!-- Branches Tab View (Scrollable list container) -->
+          <div class="branch-dropdown-scrollable" id="branchViewBranches">
+            <!-- Section 1: Default Branch -->
+            <div class="branch-group-section" id="groupDefaultBranch">
+              <div class="branch-group-header">Default branch</div>
+              <div class="branch-group-items" id="itemsDefaultBranch"></div>
+            </div>
+
+            <!-- Section 2: Recent Branches -->
+            <div class="branch-group-section" id="groupRecentBranches">
+              <div class="branch-group-header">Recent branches</div>
+              <div class="branch-group-items" id="itemsRecentBranches"></div>
+            </div>
+
+            <!-- Section 3: Other Branches -->
+            <div class="branch-group-section" id="groupOtherBranches">
+              <div class="branch-group-header">Other branches</div>
+              <div class="branch-group-items" id="itemsOtherBranches"></div>
+            </div>
+          </div>
+
+          <!-- Pull Requests Tab View (Scrollable list container) -->
+          <div class="branch-dropdown-scrollable" id="branchViewPrs" style="display: none;">
+            <div class="p-4 text-center text-muted" id="branchPrListEmpty">
+              <div class="mb-2">
+                <svg class="octicon" width="24" height="24" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.5 5.396l2.323-2.323a.75.75 0 0 1 1.06 1.06L10.56 6.457a.75.75 0 0 1-1.06 0L7.177 4.134a.75.75 0 0 1 0-1.06Z"></path>
+                </svg>
+              </div>
+              <div class="fw-semibold text-light mb-1" style="font-size: 13px;">No open pull requests</div>
+              <div style="font-size: 11.5px;">Preview or create a pull request from the current branch.</div>
+              <button type="button" class="btn btn-primary btn-sm mt-3" id="btnBranchDropdownOpenPr">Preview Pull Request</button>
+            </div>
+          </div>
+
+          <!-- Bottom Pinned Footer -->
+          <div class="branch-dropdown-footer">
+            <button type="button" class="btn-merge-into-branch" id="btnChooseBranchToMerge">
+              <svg class="octicon me-2" width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                <path fill-rule="evenodd" d="M11.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122V6A2.5 2.5 0 0110 8.5H6a1 1 0 00-1 1v1.128a2.251 2.251 0 11-1.5 0V5.372a2.25 2.25 0 111.5 0v1.836A2.492 2.492 0 016 7h4a1 1 0 001-1v-.628A2.25 2.25 0 019.5 3.25zM4.25 12a.75.75 0 100 1.5.75.75 0 000-1.5zM3.5 3.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0z"></path>
+              </svg>
+              <span>Choose a branch to merge into <b id="lblMergeTargetBranch">main</b>...</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Refresh Status Button -->
