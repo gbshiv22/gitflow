@@ -439,7 +439,24 @@ class GitGui {
       selectAutoRefreshInterval: document.getElementById('selectAutoRefreshInterval'),
       autoRefreshOptionsGroup: document.getElementById('autoRefreshOptionsGroup'),
       autoRefreshIntervalRow: document.getElementById('autoRefreshIntervalRow'),
-      autoRefreshLiveBadge: document.getElementById('autoRefreshLiveBadge')
+      autoRefreshLiveBadge: document.getElementById('autoRefreshLiveBadge'),
+
+      // Pull Request Preview Modal (Full GitHub Desktop Match)
+      prPreviewModalBackdrop: document.getElementById('prPreviewModalBackdrop'),
+      btnClosePrPreviewModal: document.getElementById('btnClosePrPreviewModal'),
+      prCommitCountBadge: document.getElementById('prCommitCountBadge'),
+      prBaseBranchDropdownBtn: document.getElementById('prBaseBranchDropdownBtn'),
+      prBaseBranchText: document.getElementById('prBaseBranchText'),
+      prBaseBranchMenu: document.getElementById('prBaseBranchMenu'),
+      prHeadBranchText: document.getElementById('prHeadBranchText'),
+      prLinesAdded: document.getElementById('prLinesAdded'),
+      prLinesDeleted: document.getElementById('prLinesDeleted'),
+      prPreviewFilesList: document.getElementById('prPreviewFilesList'),
+      prDiffContent: document.getElementById('prDiffContent'),
+      prMergeableNotice: document.getElementById('prMergeableNotice'),
+      prMergeableSubtext: document.getElementById('prMergeableSubtext'),
+      btnPrModalCreatePr: document.getElementById('btnPrModalCreatePr'),
+      btnPrModalCancel: document.getElementById('btnPrModalCancel')
     };
   }
 
@@ -582,6 +599,9 @@ class GitGui {
         if (this.dom.discardConfirmModalBackdrop && this.dom.discardConfirmModalBackdrop.classList.contains('show')) {
           this.closeDiscardModal();
         }
+        if (this.dom.prPreviewModalBackdrop && this.dom.prPreviewModalBackdrop.classList.contains('show')) {
+          this.closePullRequestModal();
+        }
         if (this.dom.diffOptionsPopover) {
           this.dom.diffOptionsPopover.style.display = 'none';
         }
@@ -680,6 +700,34 @@ class GitGui {
     }
     if (this.dom.btnPrimaryPublishBranch) {
       this.dom.btnPrimaryPublishBranch.addEventListener('click', () => this.handleSync('push'));
+    }
+
+    // Pull Request Preview Modal Controls
+    if (this.dom.btnClosePrPreviewModal) {
+      this.dom.btnClosePrPreviewModal.addEventListener('click', () => this.closePullRequestModal());
+    }
+    if (this.dom.btnPrModalCancel) {
+      this.dom.btnPrModalCancel.addEventListener('click', () => this.closePullRequestModal());
+    }
+    if (this.dom.btnPrModalCreatePr) {
+      this.dom.btnPrModalCreatePr.addEventListener('click', () => {
+        const ghUrl = this.statusMetadata.githubUrl;
+        let targetUrl = '';
+        if (ghUrl) {
+          targetUrl = `${ghUrl}/pull/new/${encodeURIComponent(this.currentBranch)}`;
+        } else {
+          targetUrl = 'https://github.com';
+        }
+        this.openExternal('github', targetUrl);
+        this.closePullRequestModal();
+      });
+    }
+    if (this.dom.prPreviewModalBackdrop) {
+      this.dom.prPreviewModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === this.dom.prPreviewModalBackdrop) {
+          this.closePullRequestModal();
+        }
+      });
     }
     if (this.dom.btnCloseSettingsModal) {
       this.dom.btnCloseSettingsModal.addEventListener('click', () => this.closeSettingsModal());
@@ -2530,25 +2578,168 @@ class GitGui {
     if (!branch) return;
 
     const action = overrideAction || this.preferredPrAction || 'preview';
-    const ghUrl = this.statusMetadata.githubUrl;
-
-    let targetUrl = '';
-    if (action === 'create') {
-      if (ghUrl) {
-        targetUrl = `${ghUrl}/pull/new/${encodeURIComponent(branch)}`;
-      } else {
-        targetUrl = 'https://github.com';
-      }
-    } else {
-      // preview
-      if (ghUrl) {
-        targetUrl = `${ghUrl}/compare/${encodeURIComponent(branch)}?expand=1`;
-      } else {
-        targetUrl = 'https://github.com';
-      }
+    if (action === 'preview') {
+      // Open in-app PR preview modal (matching GitHub Desktop)
+      this.openPullRequestModal();
+      return;
     }
 
+    // Direct create action -> opens GitHub website
+    const ghUrl = this.statusMetadata.githubUrl;
+    let targetUrl = '';
+    if (ghUrl) {
+      targetUrl = `${ghUrl}/pull/new/${encodeURIComponent(branch)}`;
+    } else {
+      targetUrl = 'https://github.com';
+    }
     await this.openExternal('github', targetUrl);
+  }
+
+  async openPullRequestModal(baseBranch = null) {
+    if (!this.dom.prPreviewModalBackdrop) return;
+
+    this.prBaseBranch = baseBranch || this.statusMetadata.defaultBranch || 'main';
+    this.dom.prBaseBranchText.textContent = this.prBaseBranch;
+    this.dom.prHeadBranchText.textContent = this.currentBranch;
+
+    this.dom.prPreviewFilesList.innerHTML = '<div class="p-3 text-muted text-center">Loading comparison...</div>';
+    this.dom.prDiffContent.innerHTML = '<div class="p-4 text-muted text-center">Select a file on the left to preview changes.</div>';
+    this.dom.prPreviewModalBackdrop.classList.add('show');
+
+    try {
+      const res = await fetch(`/api/pull-request/preview?path=${encodeURIComponent(this.currentRepo)}&base=${encodeURIComponent(this.prBaseBranch)}&head=${encodeURIComponent(this.currentBranch)}`);
+      const data = await res.json();
+
+      this.dom.prCommitCountBadge.textContent = `${data.commit_count} ${data.commit_count === 1 ? 'commit' : 'commits'}`;
+      this.dom.prLinesAdded.textContent = `${data.added_lines} added lines`;
+      this.dom.prLinesDeleted.textContent = `${data.deleted_lines} removed lines`;
+
+      if (data.mergeable) {
+        this.dom.prMergeableNotice.textContent = 'Able to merge.';
+        this.dom.prMergeableNotice.className = 'fw-semibold text-success';
+        this.dom.prMergeableSubtext.textContent = 'These branches can be automatically merged.';
+      } else {
+        this.dom.prMergeableNotice.textContent = 'Cannot merge automatically.';
+        this.dom.prMergeableNotice.className = 'fw-semibold text-danger';
+        this.dom.prMergeableSubtext.textContent = 'Conflicts must be resolved before merging.';
+      }
+
+      // Populate base branch dropdown menu
+      this.dom.prBaseBranchMenu.innerHTML = '<li><h6 class="dropdown-header">Choose a base branch</h6></li>';
+      (data.branches || []).forEach(b => {
+        if (b === this.currentBranch) return;
+        const li = document.createElement('li');
+        li.innerHTML = `<a class="dropdown-item ${b === this.prBaseBranch ? 'active' : ''}" href="#">${this.escapeHtml(b)}</a>`;
+        li.querySelector('a').addEventListener('click', (e) => {
+          e.preventDefault();
+          this.openPullRequestModal(b);
+        });
+        this.dom.prBaseBranchMenu.appendChild(li);
+      });
+
+      // Populate files list
+      this.dom.prPreviewFilesList.innerHTML = '';
+      if (!data.files || data.files.length === 0) {
+        this.dom.prPreviewFilesList.innerHTML = '<div class="p-3 text-muted text-center">No changes between these branches.</div>';
+        this.dom.prDiffContent.innerHTML = '<div class="p-4 text-muted text-center">There are no changes to show.</div>';
+        return;
+      }
+
+      data.files.forEach((file, index) => {
+        const item = document.createElement('div');
+        item.className = `pr-file-item ${index === 0 ? 'active' : ''}`;
+
+        let iconHtml = '';
+        if (file.status === 'added') {
+          iconHtml = '<span class="file-status-icon text-success fw-bold me-1">+</span>';
+        } else if (file.status === 'deleted') {
+          iconHtml = '<span class="file-status-icon text-danger fw-bold me-1">-</span>';
+        } else {
+          iconHtml = '<span class="file-status-icon text-warning fw-bold me-1">■</span>';
+        }
+
+        item.innerHTML = `
+          <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
+            ${iconHtml}
+            <span class="text-truncate" title="${this.escapeHtml(file.path)}">${this.escapeHtml(file.name)}</span>
+          </div>
+          <div class="d-flex align-items-center gap-1 text-muted" style="font-size: 11px;">
+            ${file.added > 0 ? `<span class="text-success">+${file.added}</span>` : ''}
+            ${file.deleted > 0 ? `<span class="text-danger">-${file.deleted}</span>` : ''}
+          </div>
+        `;
+
+        item.addEventListener('click', () => {
+          document.querySelectorAll('.pr-file-item').forEach(el => el.classList.remove('active'));
+          item.classList.add('active');
+          this.loadPrFileDiff(file.path);
+        });
+
+        this.dom.prPreviewFilesList.appendChild(item);
+      });
+
+      // Load first file diff automatically
+      if (data.files[0]) {
+        this.loadPrFileDiff(data.files[0].path);
+      }
+
+    } catch (err) {
+      console.error('Failed to load PR preview:', err);
+      this.dom.prPreviewFilesList.innerHTML = `<div class="p-3 text-danger">Failed to load preview: ${err.message}</div>`;
+    }
+  }
+
+  async loadPrFileDiff(filePath) {
+    if (!this.dom.prDiffContent) return;
+    this.dom.prDiffContent.innerHTML = '<div class="p-3 text-muted">Loading diff...</div>';
+
+    try {
+      const res = await fetch(`/api/pull-request/file-diff?path=${encodeURIComponent(this.currentRepo)}&base=${encodeURIComponent(this.prBaseBranch)}&head=${encodeURIComponent(this.currentBranch)}&file=${encodeURIComponent(filePath)}`);
+      const data = await res.json();
+
+      if (!data.hunks || data.hunks.length === 0) {
+        this.dom.prDiffContent.innerHTML = '<div class="p-4 text-center text-muted">Empty file or no changes.</div>';
+        return;
+      }
+
+      let html = '<div class="diff-viewer-table font-monospace" style="font-size: 12px;">';
+      data.hunks.forEach(hunk => {
+        html += `<div class="diff-line diff-line-hunk text-muted bg-secondary bg-opacity-25 px-3 py-1 border-top border-bottom border-secondary border-opacity-50" style="font-size: 11px;">${this.escapeHtml(hunk.header)}</div>`;
+        hunk.lines.forEach(line => {
+          let lineClass = 'diff-line-normal';
+          let prefix = '&nbsp;';
+          if (line.type === 'add') {
+            lineClass = 'diff-line-add text-success bg-success bg-opacity-10';
+            prefix = '+';
+          } else if (line.type === 'del') {
+            lineClass = 'diff-line-del text-danger bg-danger bg-opacity-10';
+            prefix = '-';
+          }
+          const oldN = line.old_line !== null ? line.old_line : '';
+          const newN = line.new_line !== null ? line.new_line : '';
+
+          html += `
+            <div class="diff-line ${lineClass} d-flex align-items-stretch">
+              <span class="diff-line-num text-muted text-end px-2 select-none border-end border-secondary border-opacity-25" style="width: 44px; min-width: 44px; opacity: 0.6;">${oldN}</span>
+              <span class="diff-line-num text-muted text-end px-2 select-none border-end border-secondary border-opacity-25" style="width: 44px; min-width: 44px; opacity: 0.6;">${newN}</span>
+              <span class="px-2 select-none font-monospace" style="width: 20px; min-width: 20px;">${prefix}</span>
+              <span class="diff-text flex-grow-1 px-1 text-break" style="white-space: pre-wrap;">${this.escapeHtml(line.content.substring(1))}</span>
+            </div>
+          `;
+        });
+      });
+      html += '</div>';
+      this.dom.prDiffContent.innerHTML = html;
+
+    } catch (err) {
+      this.dom.prDiffContent.innerHTML = `<div class="p-3 text-danger">Failed to load diff: ${err.message}</div>`;
+    }
+  }
+
+  closePullRequestModal() {
+    if (this.dom.prPreviewModalBackdrop) {
+      this.dom.prPreviewModalBackdrop.classList.remove('show');
+    }
   }
 
   closeContextMenus() {
