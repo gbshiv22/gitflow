@@ -602,7 +602,7 @@ class GitGui {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const parentDropdown = btn.closest('.dropdown');
+        const parentDropdown = btn.closest('.dropdown, .btn-group');
         const menu = parentDropdown ? parentDropdown.querySelector('.dropdown-menu') : null;
         const isAlreadyOpen = menu && menu.classList.contains('show');
 
