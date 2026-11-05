@@ -2530,6 +2530,16 @@ body.resizing-row * {
   color: #1f2328;
 }
 
+[data-theme="light"] #prBaseBranchDropdownBtn {
+  background-color: #f6f8fa !important;
+  border-color: #d0d7de !important;
+  color: #1f2328 !important;
+}
+
+[data-theme="light"] #prBaseBranchText {
+  color: #1f2328 !important;
+}
+
 /* ==========================================================================
    Branch & Repository Dropdown Panels (Exact GitHub Desktop Match)
    ========================================================================== */
