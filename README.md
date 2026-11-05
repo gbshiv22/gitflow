@@ -1,11 +1,13 @@
 # GitFlow Desktop & Git Learning Lab (Project 4 of 12)
 
 > **Ultra-Lightweight GitHub Desktop Alternative & Interactive Learning Lab for Windows**  
-> A blazing-fast, zero-bloat standalone desktop client designed as a high-performance alternative to GitHub Desktop. Uses ~40–60 MB RAM (never freezes your PC), handles daily Git workflows (stage, diff, commit, branch, sync) with sub-second responsiveness, and includes an on-demand, toggleable interactive Git Playground (both simulated dummy mode and real CLI terminal).
+> A blazing-fast, zero-bloat standalone desktop client designed as a high-performance alternative to GitHub Desktop. Uses ~40ï¿½60 MB RAM (never freezes your PC), handles daily Git workflows (stage, diff, commit, branch, sync) with sub-second responsiveness, and includes an on-demand, toggleable interactive Git Playground (both simulated dummy mode and real CLI terminal).
 
 ---
 
 ## 1. Why This Exists (The Problem with GitHub Desktop)
+
+> ðŸ“– **Quick Start & User Guide:** For simple, beginner-friendly instructions on running in browser, using the `.exe`, customizing, and creating new builds, see **[HOW_TO_USE.md](HOW_TO_USE.md)**.
 
 Official GitHub Desktop is built on Electron and Chromium:
 - **Resource Heavy**: Consumes 500 MB to 1.2 GB of RAM and runs 4 to 6 background processes.
@@ -15,7 +17,7 @@ ode_modules or endor), causing system spikes and disk stalls.
 - **Slow Multi-Repo Navigation**: Switching between repositories takes seconds of loading.
 
 **GitFlow Desktop solves this completely**:
-- Uses **zero Electron / zero Node.js runtime** — packaged as a single portable .exe running in native Windows Edge --app mode reusing the built-in browser engine.
+- Uses **zero Electron / zero Node.js runtime** ï¿½ packaged as a single portable .exe running in native Windows Edge --app mode reusing the built-in browser engine.
 - Consumes **under 60 MB RAM**, opens in < 0.5s, and runs on-demand native git CLI commands without continuous disk locking.
 - Fast, virtualized diff renderer that never chokes on large changes.
 - **Modular & Resource-Isolated Playground**: The interactive Learning Lab is lazy-loaded on demand (consumes 0 MB RAM when idle or hidden).
@@ -25,28 +27,29 @@ ode_modules or endor), causing system spikes and disk stalls.
 ## 2. Directory Structure
 
 ```text
-gitflow-hub_4/
+gitflow/
 +-- build.bat                  # Compiles launcher.cs into dist\GitFlow.exe (< 2 sec)
 +-- start.bat                  # Instant local development launcher (starts PHP + Edge app)
 +-- launcher.cs                # C# launcher with dual Dev/Standalone modes and embedded runtime
 +-- server.php                 # Local router & JSON API to execute native Windows git CLI commands
 +-- gitflow.ico                # Application window & executable icon
 +-- bin/
-¦   +-- php/                   # Portable, zero-dependency PHP runtime (cli, ext dlls)
+ï¿½   +-- php/                   # Portable, zero-dependency PHP runtime (cli, ext dlls)
 +-- build/
-¦   +-- php_runtime.zip        # Cached portable PHP runtime bundle (embedded in .exe)
-¦   +-- app_bundle.zip         # Packaged frontend & backend code bundle (embedded in .exe)
+ï¿½   +-- php_runtime.zip        # Cached portable PHP runtime bundle (embedded in .exe)
+ï¿½   +-- app_bundle.zip         # Packaged frontend & backend code bundle (embedded in .exe)
 +-- dist/
-¦   +-- GitFlow.exe            # 100% self-contained standalone executable for distribution
+ï¿½   +-- GitFlow.exe            # 100% self-contained standalone executable for distribution
 +-- README.md                  # Complete project documentation and specifications
++-- HOW_TO_USE.md              # Simple, beginner-friendly guide to run, customize & build
 +-- AGENTS.md                  # Comprehensive AI agent instructions and architectural rules
 +-- public/
     +-- index.html             # Main 3-pane GitHub Desktop layout + drawer container
     +-- playground.html        # Lazy-loaded template for the interactive Git playground
     +-- css/
-    ¦   +-- bootstrap.min.css  # Local vendored Bootstrap 5 (zero CDN)
-    ¦   +-- xterm.min.css      # Local vendored Xterm CSS
-    ¦   +-- app.css            # Dark mode UI, diff colors, and layout styling
+    ï¿½   +-- bootstrap.min.css  # Local vendored Bootstrap 5 (zero CDN)
+    ï¿½   +-- xterm.min.css      # Local vendored Xterm CSS
+    ï¿½   +-- app.css            # Dark mode UI, diff colors, and layout styling
     +-- js/
         +-- xterm.min.js       # Local vendored Xterm JS
         +-- addon-fit.js       # Fit addon for Xterm responsive resizing
