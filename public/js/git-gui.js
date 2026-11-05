@@ -59,6 +59,16 @@ class GitGui {
     this.selectedCommitFile = null;
     this.historySearchQuery = '';
 
+    // No local changes suggestions state
+    this.statusMetadata = {
+      remoteUrl: '',
+      githubUrl: '',
+      isPublished: false,
+      upstreamBranch: '',
+      defaultBranch: 'main'
+    };
+    this.preferredPrAction = localStorage.getItem('gitflow_preferred_pr_action') || 'preview';
+
     this.initElements();
     if (this.dom.leftPane) {
       this.dom.leftPane.style.width = `${this.sidebarWidth}px`;
@@ -207,6 +217,24 @@ class GitGui {
       diffViewport: document.getElementById('diffViewport'),
       diffEmptyState: document.getElementById('diffEmptyState'),
       diffContent: document.getElementById('diffContent'),
+      noChangesState: document.getElementById('noChangesState'),
+      primarySuggestionCard: document.getElementById('primarySuggestionCard'),
+      primarySuggestionTitle: document.getElementById('primarySuggestionTitle'),
+      primarySuggestionDesc: document.getElementById('primarySuggestionDesc'),
+      primarySuggestionHint: document.getElementById('primarySuggestionHint'),
+      splitPrBtnGroup: document.getElementById('splitPrBtnGroup'),
+      btnPrimaryPrAction: document.getElementById('btnPrimaryPrAction'),
+      btnPrimaryPrDropdown: document.getElementById('btnPrimaryPrDropdown'),
+      menuItemPreviewPr: document.getElementById('menuItemPreviewPr'),
+      menuItemCreatePr: document.getElementById('menuItemCreatePr'),
+      checkPreviewPr: document.getElementById('checkPreviewPr'),
+      checkCreatePr: document.getElementById('checkCreatePr'),
+      btnPrimaryNewBranch: document.getElementById('btnPrimaryNewBranch'),
+      btnPrimaryPublishBranch: document.getElementById('btnPrimaryPublishBranch'),
+      btnSuggestionsVSCode: document.getElementById('btnSuggestionsVSCode'),
+      btnSuggestionsExplorer: document.getElementById('btnSuggestionsExplorer'),
+      btnSuggestionsGitHub: document.getElementById('btnSuggestionsGitHub'),
+      linkEditorOptions: document.getElementById('linkEditorOptions'),
       historyViewport: document.getElementById('historyViewport'),
       historyListContainer: document.getElementById('historyListContainer'),
 
@@ -514,6 +542,33 @@ class GitGui {
         e.preventDefault();
         this.openSettingsModal('accounts');
       }
+      // Ctrl + Alt + P: Preview/Create Pull Request
+      if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault();
+        this.handlePullRequestAction();
+      }
+      // Ctrl + Shift + A: Open in external editor (VS Code)
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        this.openExternal('vscode');
+      }
+      // Ctrl + Shift + F: View in Explorer
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        this.openExternal('explorer');
+      }
+      // Ctrl + Shift + G: Open repo on GitHub
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        if (this.statusMetadata.githubUrl) {
+          this.openExternal('github', this.statusMetadata.githubUrl);
+        }
+      }
+      // Ctrl + Shift + N: New Branch modal
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'n' || e.key === 'N')) {
+        e.preventDefault();
+        if (this.dom.btnNewBranchModal) this.dom.btnNewBranchModal.click();
+      }
       if (e.key === 'Escape') {
         if (this.dom.settingsModalBackdrop.classList.contains('show')) {
           this.closeSettingsModal();
@@ -547,7 +602,7 @@ class GitGui {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const parentDropdown = btn.closest('.dropdown');
+        const parentDropdown = btn.closest('.dropdown, .btn-group');
         const menu = parentDropdown ? parentDropdown.querySelector('.dropdown-menu') : null;
         const isAlreadyOpen = menu && menu.classList.contains('show');
 
@@ -573,6 +628,58 @@ class GitGui {
     // Settings Modal
     if (this.dom.btnOpenSettings) {
       this.dom.btnOpenSettings.addEventListener('click', () => this.openSettingsModal('accounts'));
+    }
+    if (this.dom.linkEditorOptions) {
+      this.dom.linkEditorOptions.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.openSettingsModal('repository');
+      });
+    }
+
+    // Suggestions Screen Actions (GitHub Desktop Replica)
+    if (this.dom.btnSuggestionsVSCode) {
+      this.dom.btnSuggestionsVSCode.addEventListener('click', () => this.openExternal('vscode'));
+    }
+    if (this.dom.btnSuggestionsExplorer) {
+      this.dom.btnSuggestionsExplorer.addEventListener('click', () => this.openExternal('explorer'));
+    }
+    if (this.dom.btnSuggestionsGitHub) {
+      this.dom.btnSuggestionsGitHub.addEventListener('click', () => {
+        if (this.statusMetadata.githubUrl) {
+          this.openExternal('github', this.statusMetadata.githubUrl);
+        } else {
+          this.showAlert('No GitHub remote repository URL configured for this project.', 'GitHub Remote Missing');
+        }
+      });
+    }
+
+    // Split PR Primary Action and Dropdown Options
+    if (this.dom.btnPrimaryPrAction) {
+      this.dom.btnPrimaryPrAction.addEventListener('click', () => this.handlePullRequestAction());
+    }
+    if (this.dom.menuItemPreviewPr) {
+      this.dom.menuItemPreviewPr.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.setPreferredPrAction('preview');
+        this.handlePullRequestAction('preview');
+      });
+    }
+    if (this.dom.menuItemCreatePr) {
+      this.dom.menuItemCreatePr.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.setPreferredPrAction('create');
+        this.handlePullRequestAction('create');
+      });
+    }
+
+    // Primary Suggestion Alternate Buttons (New branch / Publish branch)
+    if (this.dom.btnPrimaryNewBranch) {
+      this.dom.btnPrimaryNewBranch.addEventListener('click', () => {
+        if (this.dom.btnNewBranchModal) this.dom.btnNewBranchModal.click();
+      });
+    }
+    if (this.dom.btnPrimaryPublishBranch) {
+      this.dom.btnPrimaryPublishBranch.addEventListener('click', () => this.handleSync('push'));
     }
     if (this.dom.btnCloseSettingsModal) {
       this.dom.btnCloseSettingsModal.addEventListener('click', () => this.closeSettingsModal());
@@ -1396,10 +1503,19 @@ class GitGui {
       }
 
       // Check if status payload actually changed before re-rendering DOM
+      this.statusMetadata = {
+        remoteUrl: data.remote_url || '',
+        githubUrl: data.github_url || '',
+        isPublished: !!data.is_published,
+        upstreamBranch: data.upstream_branch || '',
+        defaultBranch: data.default_branch || 'main'
+      };
+
       const newSignature = JSON.stringify({
         branch: data.branch,
         ahead: data.ahead,
         behind: data.behind,
+        is_published: data.is_published,
         files: (data.files || []).map(f => `${f.path}:${f.status}:${f.staged ? 1 : 0}`)
       });
 
@@ -1467,6 +1583,7 @@ class GitGui {
       `;
       this.dom.masterStageCheckbox.checked = false;
       this.dom.masterStageCheckbox.indeterminate = false;
+      this.clearDiff();
       return;
     }
 
@@ -1649,7 +1766,8 @@ class GitGui {
   }
 
   async loadFileDiff(file) {
-    this.dom.diffEmptyState.style.display = 'none';
+    if (this.dom.diffEmptyState) this.dom.diffEmptyState.style.display = 'none';
+    if (this.dom.noChangesState) this.dom.noChangesState.style.display = 'none';
     this.dom.diffContent.style.display = 'block';
     if (this.dom.diffFileHeader) {
       this.dom.diffFileHeader.style.display = 'flex';
@@ -2312,12 +2430,125 @@ class GitGui {
   }
 
   clearDiff() {
-    this.dom.diffEmptyState.style.display = 'block';
-    this.dom.diffContent.style.display = 'none';
-    this.dom.diffContent.innerHTML = '';
     if (this.dom.diffFileHeader) {
       this.dom.diffFileHeader.style.display = 'none';
     }
+    if (this.dom.diffContent) {
+      this.dom.diffContent.style.display = 'none';
+      this.dom.diffContent.innerHTML = '';
+    }
+
+    if (this.files.length === 0) {
+      if (this.dom.diffEmptyState) this.dom.diffEmptyState.style.display = 'none';
+      this.renderNoChangesSuggestions();
+    } else {
+      if (this.dom.noChangesState) this.dom.noChangesState.style.display = 'none';
+      if (this.dom.diffEmptyState) this.dom.diffEmptyState.style.display = 'block';
+    }
+  }
+
+  setPreferredPrAction(action) {
+    this.preferredPrAction = action;
+    localStorage.setItem('gitflow_preferred_pr_action', action);
+    this.updatePrActionUI();
+  }
+
+  updatePrActionUI() {
+    if (!this.dom.btnPrimaryPrAction) return;
+    if (this.preferredPrAction === 'create') {
+      this.dom.btnPrimaryPrAction.textContent = 'Create Pull Request';
+      if (this.dom.checkPreviewPr) this.dom.checkPreviewPr.style.display = 'none';
+      if (this.dom.checkCreatePr) this.dom.checkCreatePr.style.display = 'inline';
+      if (this.dom.primarySuggestionTitle) {
+        this.dom.primarySuggestionTitle.textContent = 'Create a Pull Request from your current branch';
+      }
+    } else {
+      this.dom.btnPrimaryPrAction.textContent = 'Preview Pull Request';
+      if (this.dom.checkPreviewPr) this.dom.checkPreviewPr.style.display = 'inline';
+      if (this.dom.checkCreatePr) this.dom.checkCreatePr.style.display = 'none';
+      if (this.dom.primarySuggestionTitle) {
+        this.dom.primarySuggestionTitle.textContent = 'Preview the Pull Request from your current branch';
+      }
+    }
+  }
+
+  renderNoChangesSuggestions() {
+    if (!this.dom.noChangesState) return;
+
+    if (this.dom.diffFileHeader) {
+      this.dom.diffFileHeader.style.display = 'none';
+    }
+    if (this.dom.diffContent) {
+      this.dom.diffContent.style.display = 'none';
+    }
+    if (this.dom.diffEmptyState) {
+      this.dom.diffEmptyState.style.display = 'none';
+    }
+
+    this.dom.noChangesState.style.display = 'block';
+
+    const branch = this.currentBranch || 'main';
+    const isDefault = (branch === 'main' || branch === 'master' || branch === this.statusMetadata.defaultBranch);
+    const isPublished = this.statusMetadata.isPublished;
+
+    this.updatePrActionUI();
+
+    if (isDefault) {
+      // Primary Card: Create New Branch
+      this.dom.primarySuggestionTitle.textContent = 'Create a new branch from this branch';
+      this.dom.primarySuggestionDesc.innerHTML = `Create a branch based on your current branch ( <code>${this.escapeHtml(branch)}</code> ) to start working on a feature or fix.`;
+      this.dom.primarySuggestionHint.innerHTML = `Branch menu or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd>`;
+
+      if (this.dom.splitPrBtnGroup) this.dom.splitPrBtnGroup.style.display = 'none';
+      if (this.dom.btnPrimaryPublishBranch) this.dom.btnPrimaryPublishBranch.style.display = 'none';
+      if (this.dom.btnPrimaryNewBranch) this.dom.btnPrimaryNewBranch.style.display = 'inline-block';
+    } else if (!isPublished) {
+      // Primary Card: Publish Branch
+      this.dom.primarySuggestionTitle.textContent = 'Publish your branch to GitHub';
+      this.dom.primarySuggestionDesc.innerHTML = `The current branch ( <code>${this.escapeHtml(branch)}</code> ) has not been published to GitHub yet. Publish it to start a pull request.`;
+      this.dom.primarySuggestionHint.innerHTML = `Repository menu or <kbd>Ctrl</kbd> + <kbd>P</kbd>`;
+
+      if (this.dom.splitPrBtnGroup) this.dom.splitPrBtnGroup.style.display = 'none';
+      if (this.dom.btnPrimaryNewBranch) this.dom.btnPrimaryNewBranch.style.display = 'none';
+      if (this.dom.btnPrimaryPublishBranch) this.dom.btnPrimaryPublishBranch.style.display = 'inline-block';
+    } else {
+      // Primary Card: Preview/Create Pull Request
+      this.dom.primarySuggestionTitle.textContent = this.preferredPrAction === 'create'
+        ? 'Create a Pull Request from your current branch'
+        : 'Preview the Pull Request from your current branch';
+      this.dom.primarySuggestionDesc.innerHTML = `The current branch ( <code>${this.escapeHtml(branch)}</code> ) is already published to GitHub. Preview the changes this pull request will have before proposing your changes.`;
+      this.dom.primarySuggestionHint.innerHTML = `Branch menu or <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd>`;
+
+      if (this.dom.btnPrimaryNewBranch) this.dom.btnPrimaryNewBranch.style.display = 'none';
+      if (this.dom.btnPrimaryPublishBranch) this.dom.btnPrimaryPublishBranch.style.display = 'none';
+      if (this.dom.splitPrBtnGroup) this.dom.splitPrBtnGroup.style.display = 'inline-flex';
+    }
+  }
+
+  async handlePullRequestAction(overrideAction = null) {
+    const branch = this.currentBranch;
+    if (!branch) return;
+
+    const action = overrideAction || this.preferredPrAction || 'preview';
+    const ghUrl = this.statusMetadata.githubUrl;
+
+    let targetUrl = '';
+    if (action === 'create') {
+      if (ghUrl) {
+        targetUrl = `${ghUrl}/pull/new/${encodeURIComponent(branch)}`;
+      } else {
+        targetUrl = 'https://github.com';
+      }
+    } else {
+      // preview
+      if (ghUrl) {
+        targetUrl = `${ghUrl}/compare/${encodeURIComponent(branch)}?expand=1`;
+      } else {
+        targetUrl = 'https://github.com';
+      }
+    }
+
+    await this.openExternal('github', targetUrl);
   }
 
   closeContextMenus() {
@@ -2889,6 +3120,12 @@ class GitGui {
 
       if (this.dom.tabBtnDiff) this.dom.tabBtnDiff.classList.add('active');
       if (this.dom.tabBtnHistory) this.dom.tabBtnHistory.classList.remove('active');
+
+      if (this.files.length === 0) {
+        this.renderNoChangesSuggestions();
+      } else if (!this.selectedFile) {
+        this.clearDiff();
+      }
     } else {
       if (this.dom.tabModeChanges) this.dom.tabModeChanges.classList.remove('active');
       if (this.dom.tabModeHistory) this.dom.tabModeHistory.classList.add('active');
@@ -3974,7 +4211,7 @@ class GitGui {
     }
   }
 
-  async openExternal(target) {
+  async openExternal(target, url = '') {
     if (!this.currentRepo) return;
     try {
       await fetch('/api/open-external', {
@@ -3982,7 +4219,8 @@ class GitGui {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           path: this.currentRepo,
-          target: target
+          target: target,
+          url: url
         })
       });
     } catch (err) {
