@@ -36,6 +36,22 @@ if ($uri === '/' || $uri === '') {
     }
 }
 
+// Special alias for favicon and site icon
+if ($uri === '/favicon.ico' || $uri === '/gitflow.ico') {
+    $iconName = ltrim($uri, '/');
+    $targetIcon = $publicDir . DIRECTORY_SEPARATOR . $iconName;
+    if (!file_exists($targetIcon)) {
+        $targetIcon = $publicDir . DIRECTORY_SEPARATOR . 'gitflow.ico';
+    }
+    if (!file_exists($targetIcon)) {
+        $targetIcon = $baseDir . DIRECTORY_SEPARATOR . 'gitflow.ico';
+    }
+    if (file_exists($targetIcon)) {
+        serveFile($targetIcon, 'image/x-icon');
+        exit;
+    }
+}
+
 // Check if static file exists in public/
 $filePath = realpath($publicDir . $uri);
 if ($filePath && strpos($filePath, $publicDir) === 0 && is_file($filePath)) {
@@ -85,7 +101,12 @@ function getMimeType($file) {
 }
 
 function serveFile($path, $mime) {
-    header("Content-Type: {$mime}; charset=utf-8");
+    $isText = (strpos($mime, 'text/') === 0 || $mime === 'application/javascript' || $mime === 'application/json' || $mime === 'image/svg+xml');
+    if ($isText) {
+        header("Content-Type: {$mime}; charset=utf-8");
+    } else {
+        header("Content-Type: {$mime}");
+    }
     header('Content-Length: ' . filesize($path));
     readfile($path);
 }
@@ -695,31 +716,95 @@ if ($uri === '/api/branches' && $method === 'GET') {
         $repoPath = __DIR__;
     }
 
-    $branchesRes = runCommand('git branch -a', $repoPath);
     $currentRes = runCommand('git branch --show-current', $repoPath);
     $current = trim($currentRes['output']) ?: 'HEAD';
 
-    $lines = array_filter(explode("\n", $branchesRes['output']));
-    $local = [];
-    $remote = [];
+    // Detect default branch (main or master)
+    $defaultBranch = 'main';
+    $defBranchRes = runCommand('git symbolic-ref refs/remotes/origin/HEAD', $repoPath);
+    if ($defBranchRes['exit_code'] === 0 && preg_match('#refs/remotes/origin/([^\s]+)#', $defBranchRes['output'], $dbm)) {
+        $defaultBranch = trim($dbm[1]);
+    } else {
+        $checkMain = runCommand('git show-ref --verify --quiet refs/heads/main', $repoPath);
+        if ($checkMain['exit_code'] !== 0) {
+            $checkMaster = runCommand('git show-ref --verify --quiet refs/heads/master', $repoPath);
+            if ($checkMaster['exit_code'] === 0) {
+                $defaultBranch = 'master';
+            }
+        }
+    }
+
+    // Query all branches with last committer date relative & unix timestamp
+    $refRes = runCommand('git for-each-ref --sort=-committerdate --format="%(refname:short)|%(committerdate:relative)|%(committerdate:raw)" refs/heads/ refs/remotes/origin/', $repoPath);
+    $lines = array_filter(preg_split('/\r\n|\r|\n/', $refRes['output']));
+
+    $allBranches = [];
+    $seen = [];
+    $defaultObj = null;
+    $recentBranches = [];
+    $otherBranches = [];
 
     foreach ($lines as $line) {
-        $trimmed = trim(str_replace('*', '', $line));
-        if (empty($trimmed) || strpos($trimmed, '->') !== false) {
+        $parts = explode('|', $line);
+        if (count($parts) < 2) continue;
+        $name = trim($parts[0]);
+        $relativeDate = trim($parts[1]);
+        $rawDate = trim($parts[2] ?? '');
+        $timestamp = (int)explode(' ', $rawDate)[0];
+
+        // Filter out HEAD symref and raw remote name
+        if ($name === 'origin' || strpos($name, 'origin/HEAD') !== false) {
             continue;
         }
 
-        if (strpos($trimmed, 'remotes/') === 0) {
-            $remote[] = $trimmed;
-        } else {
-            $local[] = $trimmed;
+        if (isset($seen[$name])) continue;
+        $seen[$name] = true;
+
+        $isRemote = (strpos($name, 'origin/') === 0 || strpos($name, 'remotes/') === 0);
+        $isCurrent = ($name === $current);
+        $isDefault = ($name === $defaultBranch);
+
+        $branchObj = [
+            'name' => $name,
+            'relative_date' => $relativeDate,
+            'timestamp' => $timestamp,
+            'is_remote' => $isRemote,
+            'is_current' => $isCurrent,
+            'is_default' => $isDefault
+        ];
+
+        $allBranches[] = $branchObj;
+
+        if ($isDefault && !$isRemote && !$defaultObj) {
+            $defaultObj = $branchObj;
         }
+    }
+
+    // Partition local branches into Default, Recent (top 5), and Other
+    $localBranches = array_filter($allBranches, function($b) { return !$b['is_remote']; });
+    $remoteBranches = array_filter($allBranches, function($b) { return $b['is_remote']; });
+
+    foreach ($localBranches as $b) {
+        if ($b['is_default']) continue;
+        if (count($recentBranches) < 5) {
+            $recentBranches[] = $b;
+        } else {
+            $otherBranches[] = $b;
+        }
+    }
+
+    // Append remote branches to Other
+    foreach ($remoteBranches as $b) {
+        $otherBranches[] = $b;
     }
 
     jsonResponse([
         'current' => $current,
-        'local' => array_values(array_unique($local)),
-        'remote' => array_values(array_unique($remote))
+        'default_branch_name' => $defaultBranch,
+        'default_branch' => $defaultObj,
+        'recent' => array_values($recentBranches),
+        'other' => array_values($otherBranches),
+        'all' => array_values($allBranches)
     ]);
 }
 
@@ -1496,57 +1581,29 @@ if ($uri === '/api/pull-request/file-diff' && $method === 'GET') {
     $diffRes = runCommand("git diff {$base}...{$head} -- {$safeFile}", $repoPath);
     $diffText = $diffRes['output'];
 
-    $hunks = [];
-    $lines = preg_split('/\r\n|\r|\n/', $diffText);
-    $currentHunk = null;
-    $oldLine = 0;
-    $newLine = 0;
+    // Get file content at head branch for hunk expansion
+    $contentRes = runCommand("git show {$head}:" . escapeshellarg($file), $repoPath);
+    $fileContent = ($contentRes['exit_code'] === 0) ? $contentRes['output'] : null;
 
-    foreach ($lines as $line) {
-        if (preg_match('/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/', $line, $matches)) {
-            if ($currentHunk) {
-                $hunks[] = $currentHunk;
-            }
-            $oldLine = (int)$matches[1];
-            $newLine = (int)$matches[2];
-            $currentHunk = [
-                'header' => $line,
-                'lines' => []
-            ];
-        } elseif ($currentHunk) {
-            $type = 'normal';
-            $oldNum = null;
-            $newNum = null;
+    // Check if binary or image
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    $binaryExts = ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp', 'bmp', 'pdf', 'zip', 'tar', 'gz', '7z', 'exe', 'dll', 'bin', 'woff', 'woff2', 'ttf', 'eot'];
+    $isImage = in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp', 'bmp', 'svg'], true);
+    $isBinary = in_array($ext, $binaryExts, true);
+    $imageUrl = null;
 
-            if (strpos($line, '+') === 0 && strpos($line, '+++') !== 0) {
-                $type = 'add';
-                $newNum = $newLine++;
-            } elseif (strpos($line, '-') === 0 && strpos($line, '---') !== 0) {
-                $type = 'del';
-                $oldNum = $oldLine++;
-            } elseif (strpos($line, '\\') === 0) {
-                $type = 'comment';
-            } else {
-                $oldNum = $oldLine++;
-                $newNum = $newLine++;
-            }
-
-            $currentHunk['lines'][] = [
-                'type' => $type,
-                'old_line' => $oldNum,
-                'new_line' => $newNum,
-                'content' => $line
-            ];
-        }
-    }
-    if ($currentHunk) {
-        $hunks[] = $currentHunk;
+    if ($isImage && $fileContent !== null && strlen($fileContent) < 5 * 1024 * 1024) {
+        $mime = ($ext === 'svg') ? 'image/svg+xml' : 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext);
+        $imageUrl = 'data:' . $mime . ';base64,' . base64_encode($fileContent);
     }
 
     jsonResponse([
         'file' => $file,
-        'hunks' => $hunks,
-        'raw' => $diffText
+        'diff' => $diffText,
+        'file_content' => $fileContent,
+        'is_binary' => $isBinary,
+        'is_image' => $isImage,
+        'image_url' => $imageUrl
     ]);
 }
 

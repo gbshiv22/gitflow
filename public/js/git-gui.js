@@ -191,6 +191,33 @@ class GitGui {
       branchDropdownBtn: document.getElementById('branchDropdownBtn'),
       currentBranchName: document.getElementById('currentBranchName'),
       branchListItems: document.getElementById('branchListItems'),
+
+      // Branch Dropdown Enhanced Elements
+      branchSearchInput: document.getElementById('branchSearchInput'),
+      tabBranchListBranches: document.getElementById('tabBranchListBranches'),
+      tabBranchListPrs: document.getElementById('tabBranchListPrs'),
+      branchViewBranches: document.getElementById('branchViewBranches'),
+      branchViewPrs: document.getElementById('branchViewPrs'),
+      btnBranchDropdownOpenPr: document.getElementById('btnBranchDropdownOpenPr'),
+      groupDefaultBranch: document.getElementById('groupDefaultBranch'),
+      itemsDefaultBranch: document.getElementById('itemsDefaultBranch'),
+      groupRecentBranches: document.getElementById('groupRecentBranches'),
+      itemsRecentBranches: document.getElementById('itemsRecentBranches'),
+      groupOtherBranches: document.getElementById('groupOtherBranches'),
+      itemsOtherBranches: document.getElementById('itemsOtherBranches'),
+      btnChooseBranchToMerge: document.getElementById('btnChooseBranchToMerge'),
+      lblMergeTargetBranch: document.getElementById('lblMergeTargetBranch'),
+
+      // Repository Dropdown Enhanced Elements
+      repoSearchInput: document.getElementById('repoSearchInput'),
+      itemsRecentRepos: document.getElementById('itemsRecentRepos'),
+      groupUserRepos: document.getElementById('groupUserRepos'),
+      headerUserRepos: document.getElementById('headerUserRepos'),
+      itemsUserRepos: document.getElementById('itemsUserRepos'),
+      itemsOtherRepos: document.getElementById('itemsOtherRepos'),
+      menuAddOpenLocal: document.getElementById('menuAddOpenLocal'),
+      menuAddClone: document.getElementById('menuAddClone'),
+
       btnNewBranchModal: document.getElementById('btnNewBranchModal'),
       newBranchModal: document.getElementById('newBranchModal'),
       newBranchNameInput: document.getElementById('newBranchNameInput'),
@@ -456,7 +483,9 @@ class GitGui {
       prMergeableNotice: document.getElementById('prMergeableNotice'),
       prMergeableSubtext: document.getElementById('prMergeableSubtext'),
       btnPrModalCreatePr: document.getElementById('btnPrModalCreatePr'),
-      btnPrModalCancel: document.getElementById('btnPrModalCancel')
+      btnPrModalCancel: document.getElementById('btnPrModalCancel'),
+      btnPrDiffExpandAll: document.getElementById('btnPrDiffExpandAll'),
+      btnPrDiffExpandAllText: document.getElementById('btnPrDiffExpandAllText')
     };
   }
 
@@ -527,13 +556,15 @@ class GitGui {
     this.dom.btnSyncPush.addEventListener('click', () => this.handleSync('push'));
 
     // Open local repo
-    this.dom.btnOpenLocalRepo.addEventListener('click', (e) => {
-      e.preventDefault();
-      const enteredPath = prompt('Enter absolute path to Git repository:', this.currentRepo);
-      if (enteredPath && enteredPath.trim()) {
-        this.switchRepository(enteredPath.trim());
-      }
-    });
+    if (this.dom.btnOpenLocalRepo) {
+      this.dom.btnOpenLocalRepo.addEventListener('click', (e) => {
+        e.preventDefault();
+        const enteredPath = prompt('Enter absolute path to Git repository:', this.currentRepo);
+        if (enteredPath && enteredPath.trim()) {
+          this.switchRepository(enteredPath.trim());
+        }
+      });
+    }
 
     // Master staging checkbox
     this.dom.masterStageCheckbox.addEventListener('change', (e) => {
@@ -726,6 +757,95 @@ class GitGui {
       this.dom.prPreviewModalBackdrop.addEventListener('click', (e) => {
         if (e.target === this.dom.prPreviewModalBackdrop) {
           this.closePullRequestModal();
+        }
+      });
+    }
+
+    if (this.dom.btnPrDiffExpandAll) {
+      this.dom.btnPrDiffExpandAll.addEventListener('click', () => {
+        this.toggleExpandWholeDiff('pr');
+      });
+    }
+
+    // Branch Dropdown Search & Tabs (GitHub Desktop Match)
+    if (this.dom.branchSearchInput) {
+      this.dom.branchSearchInput.addEventListener('input', () => this.renderBranchList());
+      this.dom.branchSearchInput.addEventListener('click', (e) => e.stopPropagation());
+    }
+    if (this.dom.tabBranchListBranches && this.dom.tabBranchListPrs) {
+      this.dom.tabBranchListBranches.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.dom.tabBranchListBranches.classList.add('active');
+        this.dom.tabBranchListPrs.classList.remove('active');
+        if (this.dom.branchViewBranches) this.dom.branchViewBranches.style.display = 'block';
+        if (this.dom.branchViewPrs) this.dom.branchViewPrs.style.display = 'none';
+      });
+      this.dom.tabBranchListPrs.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.dom.tabBranchListPrs.classList.add('active');
+        this.dom.tabBranchListBranches.classList.remove('active');
+        if (this.dom.branchViewBranches) this.dom.branchViewBranches.style.display = 'none';
+        if (this.dom.branchViewPrs) this.dom.branchViewPrs.style.display = 'block';
+      });
+    }
+    if (this.dom.btnBranchDropdownOpenPr) {
+      this.dom.btnBranchDropdownOpenPr.addEventListener('click', () => {
+        document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+        this.openPullRequestModal();
+      });
+    }
+    if (this.dom.btnChooseBranchToMerge) {
+      this.dom.btnChooseBranchToMerge.addEventListener('click', () => {
+        document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+        const target = prompt(`Enter branch to merge into ${this.currentBranch}:`, 'main');
+        if (target && target.trim()) {
+          this.executeMerge(target.trim());
+        }
+      });
+    }
+
+    // Repository Dropdown Search & Actions (GitHub Desktop Match)
+    if (this.dom.repoSearchInput) {
+      this.dom.repoSearchInput.addEventListener('input', () => this.renderRecentReposList());
+      this.dom.repoSearchInput.addEventListener('click', (e) => e.stopPropagation());
+    }
+    if (this.dom.menuAddOpenLocal) {
+      this.dom.menuAddOpenLocal.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (this.dom.btnOpenLocalRepo) this.dom.btnOpenLocalRepo.click();
+      });
+    }
+    if (this.dom.menuAddClone) {
+      this.dom.menuAddClone.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const cloneUrl = prompt('Enter Git repository URL to clone:');
+        if (cloneUrl && cloneUrl.trim()) {
+          const destDir = prompt('Enter target directory path:', this.currentRepo);
+          if (destDir && destDir.trim()) {
+            this.setGlobalBusy(true);
+            try {
+              const res = await fetch('/api/git', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  command: `git clone ${cloneUrl.trim()} ${destDir.trim()}`,
+                  repo_path: destDir.trim()
+                })
+              });
+              const data = await res.json();
+              if (data.exit_code === 0) {
+                await this.switchRepository(destDir.trim());
+              } else {
+                await this.showAlert(data.output || 'Failed to clone repository.', 'Clone Error');
+              }
+            } catch (err) {
+              await this.showAlert(err.message, 'Clone Error');
+            } finally {
+              this.setGlobalBusy(false);
+            }
+          }
         }
       });
     }
@@ -1145,12 +1265,12 @@ class GitGui {
 
     if (this.dom.btnDiffExpandAll) {
       this.dom.btnDiffExpandAll.addEventListener('click', () => {
-        this.toggleExpandWholeDiff(false);
+        this.toggleExpandWholeDiff('changes');
       });
     }
     if (this.dom.btnInspectorDiffExpandAll) {
       this.dom.btnInspectorDiffExpandAll.addEventListener('click', () => {
-        this.toggleExpandWholeDiff(true);
+        this.toggleExpandWholeDiff('inspector');
       });
     }
 
@@ -1504,11 +1624,63 @@ class GitGui {
   }
 
   updateRepoDisplay(name, fullPath, branch) {
-    this.dom.currentRepoName.textContent = name;
-    this.dom.currentRepoPathDisplay.textContent = fullPath;
+    if (this.dom.currentRepoName) this.dom.currentRepoName.textContent = name;
+    if (this.dom.currentRepoPathDisplay) this.dom.currentRepoPathDisplay.textContent = fullPath;
     this.currentBranch = branch;
-    this.dom.currentBranchName.textContent = branch;
-    this.dom.commitBranchBadge.textContent = branch;
+    if (this.dom.currentBranchName) this.dom.currentBranchName.textContent = branch;
+    if (this.dom.commitBranchBadge) this.dom.commitBranchBadge.textContent = branch;
+
+    // Save into recent repositories history in localStorage
+    this.saveRecentRepo(name, fullPath);
+  }
+
+  saveRecentRepo(name, path) {
+    try {
+      let recents = JSON.parse(localStorage.getItem('gitflow_recent_repos') || '[]');
+      recents = recents.filter(r => r.path !== path);
+      recents.unshift({ name: name, path: path, last_opened: Date.now() });
+      if (recents.length > 15) recents = recents.slice(0, 15);
+      localStorage.setItem('gitflow_recent_repos', JSON.stringify(recents));
+      this.renderRecentReposList();
+    } catch (e) { }
+  }
+
+  renderRecentReposList() {
+    if (!this.dom.itemsRecentRepos) return;
+    const filter = (this.dom.repoSearchInput ? this.dom.repoSearchInput.value : '').trim().toLowerCase();
+
+    let recents = [];
+    try {
+      recents = JSON.parse(localStorage.getItem('gitflow_recent_repos') || '[]');
+    } catch (e) { }
+
+    this.dom.itemsRecentRepos.innerHTML = '';
+    const filtered = recents.filter(r => !filter || r.name.toLowerCase().includes(filter) || r.path.toLowerCase().includes(filter));
+
+    if (filtered.length > 0) {
+      filtered.forEach(r => {
+        const row = document.createElement('a');
+        row.href = '#';
+        row.className = `repo-item-row ${r.path === this.currentRepo ? 'active' : ''}`;
+        row.innerHTML = `
+          <div class="repo-item-left">
+            <svg class="octicon text-muted flex-shrink-0" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 0 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5v-9Zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 0 1 1-1h8ZM5 12.25v3.25a.25.25 0 0 0 .4.2l1.45-1.087a.25.25 0 0 1 .3 0L8.6 15.7a.25.25 0 0 0 .4-.2v-3.25a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z"></path>
+            </svg>
+            <span class="repo-item-name" title="${this.escapeHtml(r.path)}">${this.escapeHtml(r.name)}</span>
+          </div>
+          ${r.path === this.currentRepo ? '<span class="text-primary fw-bold" style="font-size:12px;">●</span>' : ''}
+        `;
+        row.addEventListener('click', (e) => {
+          e.preventDefault();
+          this.switchRepository(r.path);
+        });
+        this.dom.itemsRecentRepos.appendChild(row);
+      });
+      if (this.dom.groupRecentRepos) this.dom.groupRecentRepos.style.display = 'block';
+    } else {
+      if (this.dom.groupRecentRepos) this.dom.groupRecentRepos.style.display = 'none';
+    }
   }
 
   async refreshStatus(isSilent = false) {
@@ -1992,9 +2164,77 @@ class GitGui {
       }
     }
 
+    this.computeIntralineDiffs(hunks);
     this.recomputeHunkExpansionTypes(hunks, contentLines);
 
     return { hunks, contentLines };
+  }
+
+  computeIntralineDiffs(hunks) {
+    if (!hunks) return;
+    hunks.forEach(hunk => {
+      const lines = hunk.lines || [];
+      let i = 0;
+      while (i < lines.length) {
+        if (lines[i].type === 'del') {
+          const dels = [];
+          while (i < lines.length && lines[i].type === 'del') {
+            dels.push(lines[i]);
+            i++;
+          }
+          const adds = [];
+          while (i < lines.length && lines[i].type === 'add') {
+            adds.push(lines[i]);
+            i++;
+          }
+
+          if (dels.length > 0 && adds.length > 0) {
+            const pairCount = Math.min(dels.length, adds.length);
+            for (let p = 0; p < pairCount; p++) {
+              this.applyWordDiffHighlight(dels[p], adds[p]);
+            }
+          }
+        } else {
+          i++;
+        }
+      }
+    });
+  }
+
+  applyWordDiffHighlight(delItem, addItem) {
+    const delText = delItem.content || '';
+    const addText = addItem.content || '';
+
+    // Find common prefix
+    let prefixLen = 0;
+    const minLen = Math.min(delText.length, addText.length);
+    while (prefixLen < minLen && delText[prefixLen] === addText[prefixLen]) {
+      prefixLen++;
+    }
+
+    // Find common suffix
+    let suffixLen = 0;
+    while (
+      suffixLen < (minLen - prefixLen) &&
+      delText[delText.length - 1 - suffixLen] === addText[addText.length - 1 - suffixLen]
+    ) {
+      suffixLen++;
+    }
+
+    const delPrefix = delText.substring(0, prefixLen);
+    const delMiddle = delText.substring(prefixLen, delText.length - suffixLen);
+    const delSuffix = delText.substring(delText.length - suffixLen);
+
+    const addPrefix = addText.substring(0, prefixLen);
+    const addMiddle = addText.substring(prefixLen, addText.length - suffixLen);
+    const addSuffix = addText.substring(addText.length - suffixLen);
+
+    if (delMiddle.length > 0) {
+      delItem.html = `-${this.escapeHtml(delPrefix)}<span class="diff-char-del">${this.escapeHtml(delMiddle)}</span>${this.escapeHtml(delSuffix)}`;
+    }
+    if (addMiddle.length > 0) {
+      addItem.html = `+${this.escapeHtml(addPrefix)}<span class="diff-char-add">${this.escapeHtml(addMiddle)}</span>${this.escapeHtml(addSuffix)}`;
+    }
   }
 
   recomputeHunkExpansionTypes(hunks, contentLines) {
@@ -2163,9 +2403,22 @@ class GitGui {
     this.renderParsedDiff(diffState, targetContainer);
   }
 
-  toggleExpandWholeDiff(isInspector = false) {
-    const data = isInspector ? this.currentInspectorDiffData : this.currentRawDiffData;
-    const container = isInspector ? this.dom.inspectorDiffContent : this.dom.diffContent;
+  toggleExpandWholeDiff(mode = 'changes') {
+    let data, container, textEl;
+    if (mode === 'pr') {
+      data = this.currentPrDiffData;
+      container = this.dom.prDiffContent;
+      textEl = this.dom.btnPrDiffExpandAllText;
+    } else if (mode === 'inspector') {
+      data = this.currentInspectorDiffData;
+      container = this.dom.inspectorDiffContent;
+      textEl = this.dom.btnInspectorExpandAllText;
+    } else {
+      data = this.currentRawDiffData;
+      container = this.dom.diffContent;
+      textEl = this.dom.btnDiffExpandAllText;
+    }
+
     if (!data || !data._parsedDiffState) return;
 
     const diffState = data._parsedDiffState;
@@ -2176,9 +2429,11 @@ class GitGui {
       const parsed = this.parseDiffToHunks(diffState.rawDiff, diffState.fileContent);
       diffState.hunks = parsed.hunks;
       diffState.isWholeExpanded = false;
+      if (textEl) textEl.textContent = 'Expand whole file';
       this.renderParsedDiff(diffState, container);
     } else {
       diffState.isWholeExpanded = true;
+      if (textEl) textEl.textContent = 'Collapse to changes';
       let guard = 0;
       while (guard++ < 200) {
         const hunks = diffState.hunks;
@@ -2291,7 +2546,7 @@ class GitGui {
           <div class="diff-line ${lineClass}">
             <span class="diff-line-num">${item.oldNum || ''}</span>
             <span class="diff-line-num">${item.newNum || ''}</span>
-            <span class="diff-line-content">${this.escapeHtml(item.text)}</span>
+            <span class="diff-line-content">${item.html || this.escapeHtml(item.text)}</span>
           </div>
         `;
       }
@@ -2378,7 +2633,7 @@ class GitGui {
           const leftHtml = del ? `
             <div class="split-diff-pane left-pane diff-line-del">
               <span class="diff-line-num">${del.oldNum || ''}</span>
-              <span class="diff-line-content">${this.escapeHtml(del.text)}</span>
+              <span class="diff-line-content">${del.html || this.escapeHtml(del.text)}</span>
             </div>
           ` : `
             <div class="split-diff-pane left-pane split-diff-empty">
@@ -2390,7 +2645,7 @@ class GitGui {
           const rightHtml = add ? `
             <div class="split-diff-pane diff-line-add">
               <span class="diff-line-num">${add.newNum || ''}</span>
-              <span class="diff-line-content">${this.escapeHtml(add.text)}</span>
+              <span class="diff-line-content">${add.html || this.escapeHtml(add.text)}</span>
             </div>
           ` : `
             <div class="split-diff-pane split-diff-empty">
@@ -2696,41 +2951,13 @@ class GitGui {
     try {
       const res = await fetch(`/api/pull-request/file-diff?path=${encodeURIComponent(this.currentRepo)}&base=${encodeURIComponent(this.prBaseBranch)}&head=${encodeURIComponent(this.currentBranch)}&file=${encodeURIComponent(filePath)}`);
       const data = await res.json();
+      this.currentPrDiffData = data;
 
-      if (!data.hunks || data.hunks.length === 0) {
-        this.dom.prDiffContent.innerHTML = '<div class="p-4 text-center text-muted">Empty file or no changes.</div>';
-        return;
+      if (this.dom.btnPrDiffExpandAllText) {
+        this.dom.btnPrDiffExpandAllText.textContent = 'Expand whole file';
       }
 
-      let html = '<div class="diff-viewer-table font-monospace" style="font-size: 12px;">';
-      data.hunks.forEach(hunk => {
-        html += `<div class="diff-line diff-line-hunk text-muted bg-secondary bg-opacity-25 px-3 py-1 border-top border-bottom border-secondary border-opacity-50" style="font-size: 11px;">${this.escapeHtml(hunk.header)}</div>`;
-        hunk.lines.forEach(line => {
-          let lineClass = 'diff-line-normal';
-          let prefix = '&nbsp;';
-          if (line.type === 'add') {
-            lineClass = 'diff-line-add text-success bg-success bg-opacity-10';
-            prefix = '+';
-          } else if (line.type === 'del') {
-            lineClass = 'diff-line-del text-danger bg-danger bg-opacity-10';
-            prefix = '-';
-          }
-          const oldN = line.old_line !== null ? line.old_line : '';
-          const newN = line.new_line !== null ? line.new_line : '';
-
-          html += `
-            <div class="diff-line ${lineClass} d-flex align-items-stretch">
-              <span class="diff-line-num text-muted text-end px-2 select-none border-end border-secondary border-opacity-25" style="width: 44px; min-width: 44px; opacity: 0.6;">${oldN}</span>
-              <span class="diff-line-num text-muted text-end px-2 select-none border-end border-secondary border-opacity-25" style="width: 44px; min-width: 44px; opacity: 0.6;">${newN}</span>
-              <span class="px-2 select-none font-monospace" style="width: 20px; min-width: 20px;">${prefix}</span>
-              <span class="diff-text flex-grow-1 px-1 text-break" style="white-space: pre-wrap;">${this.escapeHtml(line.content.substring(1))}</span>
-            </div>
-          `;
-        });
-      });
-      html += '</div>';
-      this.dom.prDiffContent.innerHTML = html;
-
+      this.renderDiff(data, filePath, this.dom.prDiffContent);
     } catch (err) {
       this.dom.prDiffContent.innerHTML = `<div class="p-3 text-danger">Failed to load diff: ${err.message}</div>`;
     }
@@ -3038,33 +3265,131 @@ class GitGui {
         return;
       }
       this.branches = data;
-      this.dom.branchListItems.innerHTML = '';
 
-      (data.local || []).forEach(b => {
-        const item = document.createElement('li');
-        const link = document.createElement('a');
-        link.className = 'dropdown-item d-flex align-items-center justify-content-between';
-        link.href = '#';
-        link.textContent = b;
-        if (b === data.current) {
-          link.classList.add('active');
-        }
-        link.addEventListener('click', (e) => {
-          e.preventDefault();
-          this.switchBranch(b);
-        });
-        item.appendChild(link);
-        this.dom.branchListItems.appendChild(item);
-      });
+      if (this.dom.lblMergeTargetBranch) {
+        this.dom.lblMergeTargetBranch.textContent = this.currentBranch || data.current;
+      }
+
+      this.renderBranchList(data);
     } catch (err) {
       console.error('Failed to load branches:', err);
     }
+  }
+
+  renderBranchList(data = null) {
+    if (!data) data = this.branches;
+    if (!data) return;
+
+    const filter = (this.dom.branchSearchInput ? this.dom.branchSearchInput.value : '').trim().toLowerCase();
+
+    // 1. Default Branch Section
+    if (this.dom.itemsDefaultBranch) {
+      this.dom.itemsDefaultBranch.innerHTML = '';
+      if (data.default_branch) {
+        const matches = !filter || data.default_branch.name.toLowerCase().includes(filter);
+        if (matches) {
+          const row = this.createBranchItemRow(data.default_branch);
+          this.dom.itemsDefaultBranch.appendChild(row);
+          if (this.dom.groupDefaultBranch) this.dom.groupDefaultBranch.style.display = 'block';
+        } else {
+          if (this.dom.groupDefaultBranch) this.dom.groupDefaultBranch.style.display = 'none';
+        }
+      }
+    }
+
+    // 2. Recent Branches Section
+    if (this.dom.itemsRecentBranches) {
+      this.dom.itemsRecentBranches.innerHTML = '';
+      const recentList = (data.recent || []).filter(b => !filter || b.name.toLowerCase().includes(filter));
+      if (recentList.length > 0) {
+        recentList.forEach(b => {
+          this.dom.itemsRecentBranches.appendChild(this.createBranchItemRow(b));
+        });
+        if (this.dom.groupRecentBranches) this.dom.groupRecentBranches.style.display = 'block';
+      } else {
+        if (this.dom.groupRecentBranches) this.dom.groupRecentBranches.style.display = 'none';
+      }
+    }
+
+    // 3. Other Branches Section
+    if (this.dom.itemsOtherBranches) {
+      this.dom.itemsOtherBranches.innerHTML = '';
+      const otherList = (data.other || []).filter(b => !filter || b.name.toLowerCase().includes(filter));
+      if (otherList.length > 0) {
+        otherList.forEach(b => {
+          this.dom.itemsOtherBranches.appendChild(this.createBranchItemRow(b));
+        });
+        if (this.dom.groupOtherBranches) this.dom.groupOtherBranches.style.display = 'block';
+      } else {
+        if (this.dom.groupOtherBranches) this.dom.groupOtherBranches.style.display = 'none';
+      }
+    }
+  }
+
+  createBranchItemRow(branchObj) {
+    const row = document.createElement('a');
+    row.href = '#';
+    row.className = `branch-item-row ${branchObj.is_current ? 'active' : ''}`;
+
+    const iconSvg = branchObj.is_remote
+      ? `<svg class="octicon text-muted flex-shrink-0" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Z"></path></svg>`
+      : `<svg class="octicon text-muted flex-shrink-0" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Z"></path></svg>`;
+
+    const checkmark = branchObj.is_current
+      ? `<span class="text-primary fw-bold me-1" style="font-size: 13px;">✓</span>`
+      : '';
+
+    row.innerHTML = `
+      <div class="branch-item-left">
+        ${checkmark}
+        ${iconSvg}
+        <span class="branch-item-name" title="${this.escapeHtml(branchObj.name)}">${this.escapeHtml(branchObj.name)}</span>
+      </div>
+      <span class="branch-item-time">${this.escapeHtml(branchObj.relative_date || '')}</span>
+    `;
+
+    row.addEventListener('click', (e) => {
+      e.preventDefault();
+      let target = branchObj.name;
+      if (branchObj.is_remote && target.startsWith('origin/')) {
+        target = target.replace('origin/', '');
+      }
+      this.switchBranch(target);
+    });
+
+    return row;
   }
 
   closeSwitchBranchModal() {
     this.pendingSwitchTarget = null;
     if (this.dom.switchBranchModalBackdrop) {
       this.dom.switchBranchModalBackdrop.classList.remove('show');
+    }
+  }
+
+  async executeMerge(sourceBranch) {
+    if (!this.currentRepo || !sourceBranch) return;
+    this.setGlobalBusy(true);
+    try {
+      const res = await fetch('/api/git', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          command: `git merge ${sourceBranch}`,
+          repo_path: this.currentRepo
+        })
+      });
+      const data = await res.json();
+      if (data.exit_code === 0) {
+        await this.showAlert(`Successfully merged ${sourceBranch} into ${this.currentBranch}.`, 'Merge Successful');
+      } else {
+        await this.showAlert(data.output || 'Merge conflicts encountered.', 'Merge Conflict');
+      }
+      await this.refreshStatus();
+    } catch (err) {
+      await this.showAlert(err.message, 'Merge Error');
+    } finally {
+      this.setGlobalBusy(false);
     }
   }
 
